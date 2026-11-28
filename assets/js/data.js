@@ -599,6 +599,7 @@ window.SITE = {
    */
   activities: [
     { date: "2027-07-25", kind: "conference", title: "ISMP 2027", place: "Amsterdam", role: "talk", where: "amsterdam" },
+    { date: "2027-06-07", kind: "workshop", title: "TENORS Industrial Workshop", place: { en: "Prague", ca: "Praga" }, role: "", where: "prague" },
     { date: "2027-01-22", kind: "workshop", title: "Quantum Days, LAAS", place: { en: "Toulouse", ca: "Tolosa" }, role: "talk", where: "toulouse" },
     { date: "2026-11-25", kind: "workshop", title: "TENORS Doctoral Days", place: { en: "Firenze", ca: "Florència" }, role: "", where: "firenze" },
     { date: "2026-11-12", kind: "workshop", title: "Optimization Workshop", place: { en: "Prague", ca: "Praga" }, role: "", where: "prague" },
