@@ -585,6 +585,7 @@ window.SITE = {
     smolenice: { name: "Smolenice", at: [48.5066, 17.431], country: "sk" },
     athens: { name: { en: "Athens", ca: "Atenes" }, at: [37.9838, 23.7275], country: "gr" },
     tromso: { name: "Tromsø", at: [69.6492, 18.9553], country: "no" },
+    amsterdam: { name: "Amsterdam", at: [52.3676, 4.9041], country: "nl" },
     singapore: { name: { en: "Singapore", ca: "Singapur" }, at: [1.2966, 103.7764], country: "sg" },
     oaxaca: { name: "Oaxaca", at: [17.0732, -96.7266], country: "mx" },
     mexico: { name: { en: "Mexico City", ca: "Ciutat de Mèxic" }, at: [19.4326, -99.1332], country: "mx" },
@@ -597,6 +598,8 @@ window.SITE = {
    * Event titles stay in their original language; places can be translated.
    */
   activities: [
+    { date: "2027-07-25", kind: "conference", title: "ISMP 2027", place: "Amsterdam", role: "talk", where: "amsterdam" },
+    { date: "2027-01-22", kind: "workshop", title: "Quantum Days, LAAS", place: { en: "Toulouse", ca: "Tolosa" }, role: "talk", where: "toulouse" },
     { date: "2026-11-25", kind: "workshop", title: "TENORS Doctoral Days", place: { en: "Firenze", ca: "Florència" }, role: "", where: "firenze" },
     { date: "2026-11-12", kind: "workshop", title: "Optimization Workshop", place: { en: "Prague", ca: "Praga" }, role: "", where: "prague" },
     { date: "2026-11-04", kind: "visit", title: "IDEADED", place: "Viladecans", role: "talk", where: "viladecans" },
