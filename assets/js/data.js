@@ -598,6 +598,7 @@ window.SITE = {
    * Event titles stay in their original language; places can be translated.
    */
   activities: [
+    { date: "2027-08", kind: "conference", title: "Lucas", place: "Barcelona", role: "talk", where: "barcelona" },
     { date: "2027-07-25", kind: "conference", title: "ISMP 2027", place: "Amsterdam", role: "talk", where: "amsterdam" },
     { date: "2027-06-07", kind: "workshop", title: "TENORS Industrial Workshop", place: { en: "Prague", ca: "Praga" }, role: "", where: "prague" },
     { date: "2027-01-22", kind: "workshop", title: "Quantum Days, LAAS", place: { en: "Toulouse", ca: "Tolosa" }, role: "talk", where: "toulouse" },
