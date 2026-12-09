@@ -1,7 +1,8 @@
 /*
- * Structured PhD research map: Topics -> Research Questions -> Papers -> How they link.
- * Reads `window.SITE.researchMap`, `window.SITE.topics`, and `window.SITE.publications`.
- * Draws smooth SVG flow ribbons and a right-hand connection arc diagram synced with the DOM.
+ * Top-down branching PhD research mind map:
+ *   Central Question -> Topics -> Research Questions -> Papers (at varied depths) + Connections.
+ * Each node shows ONLY its own pure label (topic name, question, or paper title — never mixed).
+ * Rich Q&A summaries, explanations, and links live in the interactive inspector below on hover/click.
  */
 (function () {
   "use strict";
@@ -50,30 +51,56 @@
       questionByPaper[pid] = q;
     });
   });
-  const paperIdx = Object.fromEntries(paperOrder.map((id, i) => [id, i]));
   const linksByPaper = Object.fromEntries(paperOrder.map((id) => [id, []]));
   RM.links.forEach((lk, idx) => {
     if (linksByPaper[lk.from]) linksByPaper[lk.from].push({ link: lk, idx, other: lk.to, dir: lk.kind === "extends" ? "out" : "both" });
     if (linksByPaper[lk.to]) linksByPaper[lk.to].push({ link: lk, idx, other: lk.from, dir: lk.kind === "extends" ? "in" : "both" });
   });
 
-  // Compute grid-row spans for each topic card based on its dedicated (single-topic) questions.
-  const topicRowSpan = {};
-  RM.topicOrder.forEach((k) => {
-    const solo = RM.questions.map((q, i) => (q.topics.length === 1 && q.topics[0] === k ? i : -1)).filter((i) => i >= 0);
-    const any = RM.questions.map((q, i) => (q.topics.includes(k) ? i : -1)).filter((i) => i >= 0);
-    const rows = solo.length ? solo : any;
-    topicRowSpan[k] = rows.length ? [Math.min(...rows) + 1, Math.max(...rows) + 2] : [1, 2];
+  // Same-question `extends` children hang directly below their parent paper as deeper tree branches.
+  const paperParentInQ = {};
+  RM.links.forEach((lk, idx) => {
+    if (lk.kind !== "extends") return;
+    const qa = questionByPaper[lk.from];
+    const qb = questionByPaper[lk.to];
+    if (qa && qb && qa.id === qb.id && !paperParentInQ[lk.to]) {
+      paperParentInQ[lk.to] = { parent: lk.from, linkIdx: idx };
+    }
   });
+
+  // Top-down branching layout blueprint (horizontal branch fractions + organic vertical stagger).
+  // Exact pixel tops are resolved dynamically from measured DOM heights so cards never overlap
+  // in any language (EN/CA) or viewport width.
+  const TOPIC_POS = { po: 0.17, qc: 0.50, qcomp: 0.85 };
+  const QUESTION_SPEC = {
+    "q-scale-po":       { x: 0.086, stagger: 0 },
+    "q-optimal-pulses": { x: 0.252, stagger: 26 },
+    "q-manybody":       { x: 0.418, stagger: 0 },
+    "q-noise":          { x: 0.584, stagger: 32 },
+    "q-gates":          { x: 0.752, stagger: 6 },
+    "q-magic":          { x: 0.916, stagger: 28 }
+  };
+  const PAPER_SPEC = {
+    LRPOP:  { x: 0.082, vGap: 36, stagger: 0 },
+    ComPOP: { x: 0.126, vGap: 42, stagger: 12, after: ["LRPOP"], routeRightOf: "LRPOP" },
+    QCPOP:  { x: 0.264, vGap: 40, stagger: 0 },
+    TEMPO:  { x: 0.432, vGap: 34, stagger: 0 },
+    RCS:    { x: 0.586, vGap: 42, stagger: 14 },
+    LR2Q:   { x: 0.756, vGap: 40, stagger: 16 },
+    MSD:    { x: 0.916, vGap: 40, stagger: 0 },
+    UGS:    { x: 0.280, vGap: 52, stagger: 0 },
+    RCQC:   { x: 0.452, vGap: 52, stagger: 14, after: ["TEMPO"] },
+    RSE:    { x: 0.662, vGap: 44, stagger: 10, after: ["RCS"], routeRightOf: "RCS" },
+    MSC:    { x: 0.916, vGap: 48, stagger: 0 }
+  };
 
   // ---------- state ----------
   // state: null | { type: "topic"|"question"|"paper"|"link", id }
   let pinned = null;
   let hovered = null;
-
   const sameState = (a, b) => !!a && !!b && a.type === b.type && a.id === b.id;
 
-  // ---------- build header ----------
+  // ---------- build header (compact filter bar only; central question lives as the root node!) ----------
   const filterChips = new Map();
   const filterBar = h("div", { class: "qmap-filters", role: "group", "aria-label": T("qmap.filterAria") });
   const allChip = h("button", {
@@ -95,79 +122,70 @@
   });
 
   const head = h("div", { class: "qmap-head" },
-    h("div", { class: "qmap-central" },
-      h("p", { class: "kicker" }, T("qmap.kicker")),
-      h("h3", { class: "qmap-central-q" }, tr(RM.central.question)),
-      h("p", { class: "qmap-central-sub" }, tr(RM.central.subtitle))),
+    h("p", { class: "kicker qmap-head-kicker" }, T("qmap.kicker")),
     filterBar);
 
-  // ---------- build board ----------
+  // ---------- build mind-map board ----------
   const svg = s("svg", { class: "qmap-svg", "aria-hidden": "true" });
   const arcTip = h("div", { class: "qm-arc-tip", hidden: true, "aria-hidden": "true" });
+  const stage = h("div", { class: "qmap-stage" });
 
-  const colHeads = h("div", { class: "qmap-cols", "aria-hidden": "true" },
-    h("span", { class: "qmc-topics" }, T("qmap.colTopics")),
-    h("span", { class: "qmc-questions" }, T("qmap.colQuestions")),
-    h("span", { class: "qmc-papers" }, T("qmap.colPapers")),
-    h("span", { class: "qmc-links" }, T("qmap.colLinks")));
+  // 1) Central root node (pure central question only)
+  const rootBtn = h("button", {
+    type: "button",
+    class: "qm-root",
+    onclick: (e) => { e.stopPropagation(); pin(null); }
+  }, tr(RM.central.question));
+  stage.append(rootBtn);
 
-  const grid = h("div", { class: "qmap-grid" });
+  // 2) Topic nodes (pure topic name only)
   const topicEls = new Map();
-  const questionEls = new Map();
-  const paperEls = new Map();
-
-  // Topic cards (Col 1)
   RM.topicOrder.forEach((k) => {
-    const [rStart, rEnd] = topicRowSpan[k];
-    const count = S.publications.filter((p) => p.topics.includes(k) && p.map !== false).length;
     const btn = h("button", {
       type: "button",
       class: "qm-topic",
       "data-topic": k,
-      style: `--c:${topicColor(k)};--c-ink:${topicInk(k)};--r-start:${rStart};--r-end:${rEnd}`,
+      style: `--c:${topicColor(k)};--c-ink:${topicInk(k)}`,
       "aria-pressed": "false",
       onclick: (e) => { e.stopPropagation(); togglePin({ type: "topic", id: k }); },
       onmouseenter: () => preview({ type: "topic", id: k }),
       onmouseleave: () => preview(null)
     },
-      h("span", { class: "qm-topic-bar", "aria-hidden": "true" }),
-      h("span", { class: "qm-topic-name" }, tr(S.topics[k].name)),
-      h("span", { class: "qm-topic-sub" }, tr(RM.topicSub[k])),
-      h("span", { class: "qm-topic-count" }, T("map.papers", { n: count })));
+      h("span", { class: "qm-dot", "aria-hidden": "true" }),
+      h("span", { class: "qm-topic-name" }, tr(S.topics[k].name)));
     topicEls.set(k, btn);
-    grid.append(btn);
+    stage.append(btn);
   });
 
-  // Questions (Col 3) & Papers (Col 5), row by row
-  RM.questions.forEach((q, qi) => {
-    const primary = q.topics[q.topics.length - 1];
+  // 3) Question nodes (pure question text only) + 4) Paper nodes (pure paper title + compact code badge only)
+  const questionEls = new Map();
+  const paperEls = new Map();
+  const mobileGroups = []; // structured wrapper order for compact narrow screens
+
+  RM.questions.forEach((q) => {
+    const firstTopic = q.topics[0];
+    const lastTopic = q.topics[q.topics.length - 1];
     const isBridge = q.topics.length > 1;
-    const qRowStyle = `--r:${qi + 1};--c:${topicColor(primary)};--c-ink:${topicInk(primary)}`;
 
     const qBtn = h("button", {
       type: "button",
       class: `qm-q${isBridge ? " is-bridge" : ""}`,
       "data-qid": q.id,
-      style: qRowStyle,
+      style: `--c:${topicColor(lastTopic)};--c1:${topicColor(firstTopic)};--c2:${topicColor(lastTopic)}`,
       "aria-pressed": "false",
       onclick: (e) => { e.stopPropagation(); togglePin({ type: "question", id: q.id }); },
       onmouseenter: () => preview({ type: "question", id: q.id }),
       onmouseleave: () => preview(null)
-    },
-      h("span", { class: "qm-q-tags" },
-        ...q.topics.map((tk) => h("span", { class: "qm-q-pill", style: `--c:${topicColor(tk)};--c-ink:${topicInk(tk)}` },
-          h("span", { class: "qm-dot", "aria-hidden": "true" }),
-          tr(S.topics[tk].name)))),
-      h("span", { class: "qm-q-text" }, tr(q.question)));
+    }, tr(q.question));
     questionEls.set(q.id, qBtn);
-    grid.append(qBtn);
+    stage.append(qBtn);
 
-    const pStack = h("div", { class: "qm-papers", style: `--r:${qi + 1}` });
+    const pEls = [];
     q.papers.forEach((pid) => {
       const p = pubById[pid];
       if (!p) return;
-      const sum = RM.paperSummary[pid];
       const conns = linksByPaper[pid] || [];
+      const isChild = !!paperParentInQ[pid];
       const mobileLinks = conns.length
         ? h("span", { class: "qm-mobile-links" },
             ...conns.map(({ link, other, dir }) => {
@@ -178,178 +196,426 @@
 
       const pBtn = h("button", {
         type: "button",
-        class: `qm-paper ${p.status}${p.firstAuthor ? " first" : ""}`,
+        class: `qm-paper ${p.status}${p.firstAuthor ? " first" : ""}${isChild ? " is-child" : ""}`,
         "data-id": pid,
         "aria-pressed": "false",
-        "aria-label": `${pid}: ${sum ? tr(sum.question) : p.title}`,
+        "aria-label": `${pid}: ${p.title}`,
         onclick: (e) => { e.stopPropagation(); togglePin({ type: "paper", id: pid }); },
         onmouseenter: () => preview({ type: "paper", id: pid }),
         onmouseleave: () => preview(null)
       },
         h("span", { class: `qm-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, pid),
-        h("span", { class: "qm-paper-body" },
-          h("span", { class: "qm-paper-q" }, sum ? tr(sum.question) : tr(p.plain.hook)),
-          sum ? h("span", { class: "qm-paper-a" }, tr(sum.answer)) : null,
-          mobileLinks));
+        h("span", { class: "qm-paper-title" }, p.title),
+        mobileLinks);
       paperEls.set(pid, pBtn);
-      pStack.append(pBtn);
+      stage.append(pBtn);
+      pEls.push(pBtn);
     });
-    grid.append(pStack);
+    mobileGroups.push({ q, qBtn, pEls });
   });
 
-  const board = h("div", { class: "qmap-board" }, colHeads, svg, grid, arcTip);
+  const board = h("div", { class: "qmap-board" }, svg, stage, arcTip);
   board.addEventListener("click", (e) => {
-    if (!e.target.closest(".qm-topic, .qm-q, .qm-paper, .qm-arc-g")) pin(null);
+    if (!e.target.closest(".qm-root, .qm-topic, .qm-q, .qm-paper, .qm-arc-g")) pin(null);
   });
 
   const inspector = h("div", { class: "qmap-inspector", "aria-live": "polite" });
   root.replaceChildren(head, board, inspector);
 
-  // ---------- SVG curve geometry ----------
-  let tqCurves = []; // { node, topic, qid }
-  let qpCurves = []; // { node, qid, pid }
-  let arcNodes = []; // { node, idx, from, to, kind, tipX, tipY }
+  // ---------- dynamic top-down layout & SVG edge routing ----------
+  let rtCurves = [];  // { node, topic }
+  let tqCurves = [];  // { node, topic, qid }
+  let qpCurves = [];  // { node, qid, pid }
+  let arcNodes = [];  // { node, idx, from, to, kind }
 
-  function drawCurves() {
-    if (getComputedStyle(svg).display === "none") {
+  function clearInlineLayout() {
+    stage.style.height = "";
+    [rootBtn, ...topicEls.values(), ...questionEls.values(), ...paperEls.values()].forEach((el) => {
+      el.style.left = "";
+      el.style.top = "";
+      el.style.width = "";
+    });
+  }
+
+  function layoutAndDraw() {
+    const isMobile = board.clientWidth < 860;
+    board.classList.toggle("is-stacked", isMobile);
+
+    if (isMobile) {
+      clearInlineLayout();
       svg.replaceChildren();
+      rtCurves = [];
       tqCurves = [];
       qpCurves = [];
       arcNodes = [];
+      applyVisualState();
       return;
     }
-    const br = board.getBoundingClientRect();
-    if (br.width < 100 || br.height < 40) return;
-    const W = Math.round(br.width), H = Math.round(br.height);
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.setAttribute("width", W);
-    svg.setAttribute("height", H);
 
-    const rel = (el) => {
-      const r = el.getBoundingClientRect();
-      return { l: r.left - br.left, r: r.right - br.left, t: r.top - br.top, b: r.bottom - br.top, cy: (r.top + r.bottom) / 2 - br.top, h: r.height };
+    const W = stage.clientWidth;
+    if (W < 200) return;
+
+    const padX = 10;
+    const cardW = Math.max(130, Math.min(162, Math.floor((W - padX * 2 - 5 * 14) / 6)));
+    const qW = cardW;
+
+    // Set fixed widths first so offsetHeight measurements reflect true wrapped line heights.
+    rootBtn.style.width = `${Math.min(460, Math.round(W * 0.56))}px`;
+    topicEls.forEach((el) => { el.style.width = ""; });
+    questionEls.forEach((el) => { el.style.width = `${qW}px`; });
+    paperEls.forEach((el) => { el.style.width = `${cardW}px`; });
+
+    const boxes = {};
+    const placed = [];
+
+    function placeNode(key, el, xFrac, minY, customW) {
+      const w = customW || el.offsetWidth;
+      const hVal = el.offsetHeight;
+      const rawCx = Math.round(xFrac * W);
+      const l = Math.max(padX, Math.min(W - padX - w, Math.round(rawCx - w / 2)));
+      const r = l + w;
+      let t = Math.round(minY);
+
+      // Guaranteed zero-overlap nudge against any previously placed node sharing horizontal space.
+      let changed = true;
+      let guard = 0;
+      while (changed && guard++ < 12) {
+        changed = false;
+        for (const ob of placed) {
+          if (l < ob.r + 8 && r > ob.l - 8 && t < ob.b + 14 && t + hVal > ob.t - 14) {
+            t = Math.round(ob.b + 18);
+            changed = true;
+          }
+        }
+      }
+
+      el.style.left = `${l}px`;
+      el.style.top = `${t}px`;
+      const box = { l, r, t, b: t + hVal, w, h: hVal, cx: l + w / 2, cy: t + hVal / 2 };
+      boxes[key] = box;
+      placed.push(box);
+      return box;
+    }
+
+    // Tier 0: Root central question
+    const rootBox = placeNode("central", rootBtn, 0.5, 10, rootBtn.offsetWidth);
+
+    // Tier 1: Topics
+    const topicY = rootBox.b + 42;
+    RM.topicOrder.forEach((k) => {
+      placeNode(`t:${k}`, topicEls.get(k), TOPIC_POS[k] ?? 0.5, topicY);
+    });
+
+    // Tier 2: Questions (ordered left-to-right, with gentle height stagger)
+    const maxTopicB = Math.max(...RM.topicOrder.map((k) => boxes[`t:${k}`].b));
+    RM.questions.forEach((q) => {
+      const spec = QUESTION_SPEC[q.id] || { x: 0.5, stagger: 0 };
+      placeNode(`q:${q.id}`, questionEls.get(q.id), spec.x, maxTopicB + 46 + spec.stagger, qW);
+    });
+
+    // Tier 3 & Tier 4: Papers in topological order (parents before children / `after` before dependents)
+    const paperKeys = Object.keys(PAPER_SPEC).filter((id) => paperEls.has(id));
+    paperOrder.forEach((id) => { if (!paperKeys.includes(id) && paperEls.has(id)) paperKeys.push(id); });
+
+    paperKeys.forEach((pid) => {
+      const el = paperEls.get(pid);
+      const spec = PAPER_SPEC[pid] || { x: 0.5, vGap: 42, stagger: 0 };
+      const q = questionByPaper[pid];
+      const extParent = paperParentInQ[pid] && paperParentInQ[pid].parent;
+
+      let minY = 0;
+      if (extParent && boxes[`p:${extParent}`]) {
+        minY = Math.max(minY, boxes[`p:${extParent}`].b + (spec.vGap || 48) + (spec.stagger || 0));
+      } else if (q && boxes[`q:${q.id}`]) {
+        minY = Math.max(minY, boxes[`q:${q.id}`].b + (spec.vGap || 40) + (spec.stagger || 0));
+      }
+      (spec.after || []).forEach((otherId) => {
+        if (boxes[`p:${otherId}`]) {
+          minY = Math.max(minY, boxes[`p:${otherId}`].b + 42 + (spec.stagger || 0));
+        }
+      });
+
+      placeNode(`p:${pid}`, el, spec.x, minY, cardW);
+    });
+
+    const maxBottom = Math.max(...placed.map((b) => b.b));
+    const totalH = Math.round(maxBottom + 78); // extra bottom corridor for clean long-range shared arcs
+    stage.style.height = `${totalH}px`;
+
+    // Sync SVG viewport with board coordinates
+    const br = board.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    const ox = sr.left - br.left;
+    const oy = sr.top - br.top;
+    const BW = Math.round(br.width);
+    const BH = Math.round(br.height);
+    svg.setAttribute("viewBox", `0 0 ${BW} ${BH}`);
+    svg.setAttribute("width", BW);
+    svg.setAttribute("height", BH);
+
+    // Helper: convert stage-local box to board-SVG coordinates
+    const B = (key) => {
+      const b = boxes[key];
+      return b ? { l: b.l + ox, r: b.r + ox, t: b.t + oy, b: b.b + oy, w: b.w, h: b.h, cx: b.cx + ox, cy: b.cy + oy } : null;
     };
 
-    const tBox = Object.fromEntries([...topicEls].map(([k, el]) => [k, rel(el)]));
-    const qBox = Object.fromEntries([...questionEls].map(([id, el]) => [id, rel(el)]));
-    const pBox = Object.fromEntries([...paperEls].map(([id, el]) => [id, rel(el)]));
-
+    const gRT = s("g", { class: "qm-rt-layer" });
     const gTQ = s("g", { class: "qm-tq-layer" });
     const gQP = s("g", { class: "qm-qp-layer" });
     const gArcs = s("g", { class: "qm-arc-layer" });
+    rtCurves = [];
     tqCurves = [];
     qpCurves = [];
     arcNodes = [];
 
-    // 1) Topic -> Question flow ribbons
+    const rb = B("central");
+
+    // 1) Root -> Topic curves
+    RM.topicOrder.forEach((k, i) => {
+      const tb = B(`t:${k}`);
+      if (!rb || !tb) return;
+      const x1 = rb.cx + (i - 1) * 34;
+      const y1 = rb.b + 1;
+      const x2 = tb.cx;
+      const y2 = tb.t - 1;
+      const my = (y1 + y2) / 2;
+      const grp = s("g", { class: "qm-flow qm-rt", style: `--c:${topicColor(k)}` },
+        s("path", { d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}` }),
+        s("circle", { cx: x2.toFixed(1), cy: y2.toFixed(1), r: "2.5" }));
+      gRT.append(grp);
+      rtCurves.push({ node: grp, topic: k });
+    });
+
+    // 2) Topic -> Question curves (sorted left-to-right per topic so exits never cross)
     const qsByTopic = Object.fromEntries(RM.topicOrder.map((k) => [k, []]));
     RM.questions.forEach((q) => q.topics.forEach((k) => qsByTopic[k] && qsByTopic[k].push(q)));
     RM.topicOrder.forEach((k) => {
-      const tb = tBox[k];
-      const list = qsByTopic[k];
+      const tb = B(`t:${k}`);
+      const list = qsByTopic[k].slice().sort((a, b) => (B(`q:${a.id}`).cx - B(`q:${b.id}`).cx));
       if (!tb || !list.length) return;
       list.forEach((q, i) => {
-        const qb = qBox[q.id];
+        const qb = B(`q:${q.id}`);
         if (!qb) return;
-        const spread = Math.min(14, (tb.h - 24) / Math.max(1, list.length));
-        const y1 = tb.cy + (i - (list.length - 1) / 2) * spread;
+        const spread = Math.min(24, (tb.w - 36) / Math.max(1, list.length - 1));
+        const x1 = tb.cx + (i - (list.length - 1) / 2) * (list.length > 1 ? spread : 0);
+        const y1 = tb.b + 1;
         const tPos = q.topics.indexOf(k);
-        const y2 = qb.cy + (q.topics.length > 1 ? (tPos === 0 ? -9 : 9) : 0);
-        const x1 = tb.r + 1, x2 = qb.l - 1;
-        const mx = (x1 + x2) / 2;
+        const x2 = qb.cx + (q.topics.length > 1 ? (tPos === 0 ? -18 : 18) : 0);
+        const y2 = qb.t - 1;
+        const my = y1 + (y2 - y1) * 0.52;
         const grp = s("g", { class: "qm-flow", style: `--c:${topicColor(k)}` },
-          s("path", { d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${mx.toFixed(1)} ${y1.toFixed(1)} ${mx.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}` }),
-          s("circle", { cx: x1.toFixed(1), cy: y1.toFixed(1), r: "2.5" }),
-          s("circle", { cx: x2.toFixed(1), cy: y2.toFixed(1), r: "2.5" }));
+          s("path", { d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}` }),
+          s("circle", { cx: x2.toFixed(1), cy: y2.toFixed(1), r: "2.4" }));
         gTQ.append(grp);
         tqCurves.push({ node: grp, topic: k, qid: q.id });
       });
     });
 
-    // 2) Question -> Paper branches
+    // 3) Question -> Paper branches (skip papers whose tree parent is another paper in the same question)
     RM.questions.forEach((q) => {
-      const qb = qBox[q.id];
+      const qb = B(`q:${q.id}`);
       if (!qb) return;
       const col = topicColor(q.topics[q.topics.length - 1]);
-      const n = q.papers.length;
-      q.papers.forEach((pid, i) => {
-        const pb = pBox[pid];
+      const directPapers = q.papers.filter((pid) => !paperParentInQ[pid]);
+      directPapers.forEach((pid) => {
+        const pb = B(`p:${pid}`);
         if (!pb) return;
-        const y1 = qb.cy + (i - (n - 1) / 2) * 7;
-        const y2 = pb.cy;
-        const x1 = qb.r + 1, x2 = pb.l - 1;
-        const mx = (x1 + x2) / 2;
+        const spec = PAPER_SPEC[pid] || {};
+        let d, tx, ty;
+
+        if (spec.routeRightOf && B(`p:${spec.routeRightOf}`)) {
+          // Sweep cleanly around the right gutter of the upper sibling card down into the deeper sibling!
+          const sib = B(`p:${spec.routeRightOf}`);
+          const x1 = qb.r - 16;
+          const y1 = qb.b + 1;
+          const gutterX = sib.r + 15;
+          tx = Math.min(pb.r - 16, gutterX);
+          ty = pb.t - 1;
+          d = `M${x1.toFixed(1)} ${y1.toFixed(1)} C${gutterX.toFixed(1)} ${(y1 + 26).toFixed(1)} ${gutterX.toFixed(1)} ${(ty - 28).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+        } else {
+          const x1 = qb.cx + (directPapers.length > 1 ? -14 : 0);
+          const y1 = qb.b + 1;
+          tx = pb.cx;
+          ty = pb.t - 1;
+          const my = (y1 + ty) / 2;
+          d = `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+        }
+
         const grp = s("g", { class: "qm-flow qm-qp", style: `--c:${col}` },
-          s("path", { d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${mx.toFixed(1)} ${y1.toFixed(1)} ${mx.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}` }),
-          s("circle", { cx: x2.toFixed(1), cy: y2.toFixed(1), r: "2.3" }));
+          s("path", { d }),
+          s("circle", { cx: tx.toFixed(1), cy: ty.toFixed(1), r: "2.3" }));
         gQP.append(grp);
         qpCurves.push({ node: grp, qid: q.id, pid });
       });
     });
 
-    // 3) Paper <-> Paper connection arcs along the right rail
-    // Sort incident arcs per paper by partner vertical position so attachments fan without crossing.
-    const slotMap = {};
-    paperOrder.forEach((pid) => {
-      const inc = [...(linksByPaper[pid] || [])].sort((a, b) => paperIdx[a.other] - paperIdx[b.other]);
-      const n = inc.length;
-      const pb = pBox[pid];
-      const step = pb ? Math.min(8, Math.max(4.5, (pb.h * 0.42) / Math.max(1, n - 1))) : 6;
-      inc.forEach((item, i) => {
-        slotMap[`${item.idx}:${pid}`] = (i - (n - 1) / 2) * step;
-      });
-    });
+    // 4) Paper <-> Paper connections (4 directed `extends` arrows + 8 dashed `shared` links)
+    const bottomBase = maxBottom + oy;
+    function arrowHead(tx, ty, angleRad) {
+      const len = 7.5, half = 4.2;
+      const bx = tx - Math.cos(angleRad) * len;
+      const by = ty - Math.sin(angleRad) * len;
+      const px = -Math.sin(angleRad) * half;
+      const py = Math.cos(angleRad) * half;
+      return `${tx.toFixed(1)},${ty.toFixed(1)} ${(bx + px).toFixed(1)},${(by + py).toFixed(1)} ${(bx - px).toFixed(1)},${(by - py).toFixed(1)}`;
+    }
 
-    const maxRight = Math.max(...Object.values(pBox).map((b) => b.r));
-    const rail = Math.max(80, W - maxRight - 14);
-    const maxSpan = Math.max(1, ...RM.links.map((l) => Math.abs((paperIdx[l.to] ?? 0) - (paperIdx[l.from] ?? 0))));
+    function routeLink(lk) {
+      const a = B(`p:${lk.from}`);
+      const b = B(`p:${lk.to}`);
+      if (!a || !b) return null;
+      const pair = `${lk.from}->${lk.to}`;
 
-    // Draw longer arcs first so shorter inner arcs remain easy to hover on top.
-    const orderedLinks = RM.links.map((lk, idx) => ({ lk, idx, span: Math.abs((paperIdx[lk.to] ?? 0) - (paperIdx[lk.from] ?? 0)) }))
-      .sort((a, b) => b.span - a.span);
+      // Directed `extends` branches
+      if (pair === "QCPOP->UGS") {
+        const x1 = a.cx - 8, y1 = a.b + 1, x2 = b.cx - 10, y2 = b.t - 3;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, angle: Math.PI / 2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "QCPOP->RCQC") {
+        const ugsBox = B("p:UGS");
+        const x1 = a.r - 16, y1 = a.b + 1, x2 = b.l + 28, y2 = b.t - 3;
+        const clearX = ugsBox ? Math.max(x1 + 24, ugsBox.r + 18) : x1 + 28;
+        const my = y1 + (y2 - y1) * 0.52;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${clearX.toFixed(1)} ${(y1 + 28).toFixed(1)} ${x2.toFixed(1)} ${(my - 12).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, angle: Math.PI / 2, tipX: (clearX + x2) / 2, tipY: my - 4, long: false
+        };
+      }
+      if (pair === "MSD->MSC") {
+        const x1 = a.cx, y1 = a.b + 1, x2 = b.cx, y2 = b.t - 3;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, angle: Math.PI / 2, tipX: x1, tipY: my, long: false
+        };
+      }
+      if (pair === "ComPOP->QCPOP") {
+        const x1 = a.r + 1, y1 = a.t + 18, x2 = b.l + 18, y2 = b.b + 3;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${(x1 + 26).toFixed(1)} ${y1.toFixed(1)} ${x2.toFixed(1)} ${(y2 + 24).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, angle: -Math.PI / 2, tipX: (x1 + x2) / 2 + 6, tipY: (y1 + y2) / 2 + 6, long: false
+        };
+      }
 
-    orderedLinks.forEach(({ lk, idx, span }) => {
-      const ba = pBox[lk.from], bb = pBox[lk.to];
-      if (!ba || !bb) return;
-      const yA = ba.cy + (slotMap[`${idx}:${lk.from}`] || 0);
-      const yB = bb.cy + (slotMap[`${idx}:${lk.to}`] || 0);
-      const xA = ba.r + 3;
-      const xB = bb.r + (lk.kind === "extends" ? 9 : 3);
-      const minI = Math.min(paperIdx[lk.from], paperIdx[lk.to]);
-      // Scale protrusion monotonically by span; gently stagger overlapping span-2 arcs.
-      const frac = span === 1 ? 0.21 : span === 2 ? (minI % 2 === 1 ? 0.45 : 0.36) : 0.22 + 0.74 * Math.pow(span / maxSpan, 0.78);
-      const rx = Math.min(rail, Math.max(22, rail * frac));
-      // Cubic Bézier with horizontal tangents at both ends (xControl = x + rx * 1.32 gives apex at x + rx).
-      const cx = Math.max(xA, xB) + rx * 1.32;
-      const d = `M${xA.toFixed(1)} ${yA.toFixed(1)} C${cx.toFixed(1)} ${yA.toFixed(1)} ${cx.toFixed(1)} ${yB.toFixed(1)} ${xB.toFixed(1)} ${yB.toFixed(1)}`;
+      // Local adjacent `shared` links
+      if (pair === "LRPOP->ComPOP") {
+        const x1 = a.cx - 8, y1 = a.b + 1, x2 = b.l + 30, y2 = b.t - 1;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "UGS->TEMPO") {
+        const x1 = a.r - 22, y1 = a.t - 1, x2 = b.l + 28, y2 = b.b + 1;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "RCQC->RCS") {
+        const x1 = a.r - 18, y1 = a.t - 1, x2 = b.l + 26, y2 = b.b + 1;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "RCS->RSE") {
+        const x1 = a.cx + 12, y1 = a.b + 1, x2 = b.cx - 18, y2 = b.t - 1;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "RSE->LR2Q") {
+        const x1 = a.r - 18, y1 = a.t - 1, x2 = b.l + 30, y2 = b.b + 1;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+
+      // Cross-branch `shared` links routed cleanly through open corridors (zero text crossings!)
+      if (pair === "ComPOP->TEMPO") {
+        // Glides through the open horizontal corridor between QCPOP (above) and UGS (below)
+        const qcBox = B("p:QCPOP");
+        const ugsBox = B("p:UGS");
+        const corrY = (qcBox && ugsBox) ? qcBox.b + (ugsBox.t - qcBox.b) * 0.44 : (a.t + b.b) / 2;
+        const x1 = a.r + 1, y1 = Math.max(a.t + 10, Math.min(a.b - 12, corrY));
+        const x2 = b.cx - 12, y2 = b.b + 1;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${(x1 + 110).toFixed(1)} ${corrY.toFixed(1)} ${x2.toFixed(1)} ${(corrY + 4).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: corrY, long: true
+        };
+      }
+      if (pair === "UGS->LR2Q") {
+        // Sweeps cleanly underneath the leaf row and up the open airspace below LR2Q
+        const railY = bottomBase + 22;
+        const x1 = a.cx + 12, y1 = a.b + 1;
+        const x2 = b.cx + 10, y2 = b.b + 1;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${(railY - 14).toFixed(1)} Q${x1.toFixed(1)} ${railY.toFixed(1)} ${(x1 + 18).toFixed(1)} ${railY.toFixed(1)} L${(x2 - 18).toFixed(1)} ${railY.toFixed(1)} Q${x2.toFixed(1)} ${railY.toFixed(1)} ${x2.toFixed(1)} ${(railY - 18).toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: railY, long: true
+        };
+      }
+      if (pair === "LRPOP->LR2Q") {
+        // Drops along the open left margin past ComPOP, along the outer bottom rail, and up into LR2Q
+        const comBox = B("p:ComPOP");
+        const railY = bottomBase + 46;
+        const leftLane = comBox ? Math.max(ox + 12, Math.min(a.l + 18, comBox.l - 16)) : a.l + 18;
+        const x1 = leftLane, y1 = a.b + 1;
+        const x2 = b.r - 20, y2 = b.b + 1;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${(railY - 16).toFixed(1)} Q${x1.toFixed(1)} ${railY.toFixed(1)} ${(x1 + 20).toFixed(1)} ${railY.toFixed(1)} L${(x2 - 20).toFixed(1)} ${railY.toFixed(1)} Q${x2.toFixed(1)} ${railY.toFixed(1)} ${x2.toFixed(1)} ${(railY - 20).toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: railY, long: true
+        };
+      }
+
+      // Generic fallback for any future link added to data.js
+      const x1 = a.cx, y1 = a.b + 1, x2 = b.cx, y2 = b.b + 1;
+      const railY = bottomBase + 58;
+      return {
+        d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${railY.toFixed(1)} ${x2.toFixed(1)} ${railY.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+        sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: railY, long: true
+      };
+    }
+
+    // Draw long cross-branch arcs first so short local links & extends arrows stay easy to hover on top.
+    const routed = RM.links.map((lk, idx) => ({ lk, idx, geom: routeLink(lk) })).filter((x) => x.geom);
+    routed.sort((a, b) => Number(b.geom.long) - Number(a.geom.long));
+
+    routed.forEach(({ lk, idx, geom }) => {
       const arrowSym = lk.kind === "extends" ? "→" : "↔";
       const label = `${lk.from} ${arrowSym} ${lk.to}: ${tr(lk.short)}`;
-
       const grp = s("g", {
-        class: `qm-arc-g ${lk.kind}`,
+        class: `qm-arc-g ${lk.kind}${geom.long ? " is-long" : ""}`,
         tabindex: "0",
         role: "button",
         "data-link": String(idx),
         "aria-label": label
       });
-      const hit = s("path", { class: "qm-arc-hit", d });
-      const vis = s("path", { class: `qm-arc ${lk.kind}`, d });
-      grp.append(hit, vis);
-      grp.append(s("circle", { class: "qm-arc-dot", cx: xA.toFixed(1), cy: yA.toFixed(1), r: "2.8" }));
+      grp.append(
+        s("path", { class: "qm-arc-hit", d: geom.d }),
+        s("path", { class: `qm-arc ${lk.kind}`, d: geom.d }),
+        s("circle", { class: "qm-arc-dot", cx: geom.sx.toFixed(1), cy: geom.sy.toFixed(1), r: "2.6" })
+      );
 
       if (lk.kind === "extends") {
-        // Incoming tangent is horizontal left (180°), so a crisp left-pointing triangle meets the card edge cleanly.
-        const tx = bb.r + 2.5, ty = yB;
         grp.append(s("polygon", {
           class: "qm-arc-head",
-          points: `${tx.toFixed(1)},${ty.toFixed(1)} ${(tx + 7.5).toFixed(1)},${(ty - 4.2).toFixed(1)} ${(tx + 7.5).toFixed(1)},${(ty + 4.2).toFixed(1)}`
+          points: arrowHead(geom.ex, geom.ey, geom.angle ?? Math.PI / 2)
         }));
       } else {
-        grp.append(s("circle", { class: "qm-arc-dot", cx: xB.toFixed(1), cy: yB.toFixed(1), r: "2.8" }));
+        grp.append(s("circle", { class: "qm-arc-dot", cx: geom.ex.toFixed(1), cy: geom.ey.toFixed(1), r: "2.6" }));
       }
-
-      const tipX = Math.max(xA, xB) + rx;
-      const tipY = (yA + yB) / 2;
 
       const showTip = () => {
         arcTip.replaceChildren(
@@ -358,8 +624,8 @@
         arcTip.hidden = false;
         const tw = arcTip.offsetWidth || 180;
         const th = arcTip.offsetHeight || 32;
-        const left = Math.max(12, Math.min(W - tw - 12, tipX - tw - 10));
-        const top = Math.max(12, Math.min(H - th - 12, tipY - th / 2));
+        const left = Math.max(12, Math.min(BW - tw - 12, geom.tipX - tw / 2));
+        const top = Math.max(12, Math.min(BH - th - 12, geom.tipY - th - 10));
         arcTip.style.left = `${Math.round(left)}px`;
         arcTip.style.top = `${Math.round(top)}px`;
       };
@@ -375,10 +641,10 @@
       });
 
       gArcs.append(grp);
-      arcNodes.push({ node: grp, idx, from: lk.from, to: lk.to, kind: lk.kind, tipX, tipY });
+      arcNodes.push({ node: grp, idx, from: lk.from, to: lk.to, kind: lk.kind });
     });
 
-    svg.replaceChildren(gTQ, gQP, gArcs);
+    svg.replaceChildren(gRT, gTQ, gQP, gArcs);
     applyVisualState();
   }
 
@@ -423,6 +689,12 @@
         questions.add(q.id);
         q.topics.forEach((tk) => topics.add(tk));
       }
+      // If this paper hangs below a same-question parent paper, keep its direct tree chain lit too.
+      const extP = paperParentInQ[st.id];
+      if (extP) {
+        neighbors.add(extP.parent);
+        links.add(extP.linkIdx);
+      }
       (linksByPaper[st.id] || []).forEach(({ idx, other }) => {
         links.add(idx);
         neighbors.add(other);
@@ -450,13 +722,14 @@
     const sets = computeActiveSets(active);
     board.classList.toggle("dimmed", !!sets);
 
-    // Sync filter chip pressed state with pinned topic
     const pinnedTopic = pinned && pinned.type === "topic" ? pinned.id : null;
     allChip.setAttribute("aria-pressed", String(!pinned));
     RM.topicOrder.forEach((k) => {
       const chip = filterChips.get(k);
       if (chip) chip.setAttribute("aria-pressed", String(pinnedTopic === k));
     });
+
+    rootBtn.classList.toggle("lit", !!sets);
 
     topicEls.forEach((el, k) => {
       const isLit = !!sets && sets.topics.has(k);
@@ -484,12 +757,14 @@
       el.setAttribute("aria-pressed", String(!!pinned && pinned.type === "paper" && pinned.id === id));
     });
 
+    rtCurves.forEach(({ node, topic }) => {
+      node.classList.toggle("lit", !!sets && sets.topics.has(topic));
+    });
     tqCurves.forEach(({ node, topic, qid }) => {
-      const lit = !!sets && sets.topics.has(topic) && sets.questions.has(qid);
-      node.classList.toggle("lit", lit);
+      node.classList.toggle("lit", !!sets && sets.topics.has(topic) && sets.questions.has(qid));
     });
     qpCurves.forEach(({ node, qid, pid }) => {
-      const lit = !!sets && sets.questions.has(qid) && sets.papers.has(pid);
+      const lit = !!sets && sets.questions.has(qid) && (sets.papers.has(pid) || sets.neighbors.has(pid));
       node.classList.toggle("lit", lit);
     });
     arcNodes.forEach(({ node, idx }) => {
@@ -648,9 +923,6 @@
   }
 
   function renderInspector() {
-    // When something is pinned, keep the inspector locked to the pinned item so the visitor
-    // can comfortably move their mouse down to click links without hover flicker; when nothing
-    // is pinned, live-preview whatever is hovered!
     const shown = pinned || hovered;
     const isPinned = !!pinned;
     inspector.classList.toggle("is-pinned", isPinned);
@@ -680,19 +952,19 @@
     if (e.key === "Escape" && pinned && !document.querySelector("dialog[open]")) pin(null);
   });
 
-  // Initial render & layout-synced curve redraws
+  // Initial render & layout-synced redraws
   renderInspector();
-  requestAnimationFrame(drawCurves);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(drawCurves));
+  requestAnimationFrame(layoutAndDraw);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(layoutAndDraw));
   if ("ResizeObserver" in window) {
     let raf = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(drawCurves);
+      raf = requestAnimationFrame(layoutAndDraw);
     });
     ro.observe(board);
   } else {
-    window.addEventListener("resize", () => requestAnimationFrame(drawCurves));
+    window.addEventListener("resize", () => requestAnimationFrame(layoutAndDraw));
   }
 
   window.QuestionMap = {
@@ -700,6 +972,6 @@
       pin(id && pubById[id] ? { type: "paper", id } : null);
       if (scroll) root.scrollIntoView({ behavior: "smooth", block: "start" });
     },
-    redraw: drawCurves
+    redraw: layoutAndDraw
   };
 })();
