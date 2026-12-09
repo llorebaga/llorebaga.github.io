@@ -160,73 +160,6 @@
     $("#about").append(...tr(S.about).map((t) => h("p", { html: t })));
   }
 
-  // ---------- homepage section directory (Home) ----------
-  if ($("#explore-grid")) {
-    const mapCount = S.publications.filter(onMap).length;
-    const qCount = S.researchMap ? S.researchMap.questions.length : 0;
-    const pubCount = S.publications.filter((p) => p.status === "published").length;
-    const coauthors = new Set();
-    S.publications.forEach((p) => p.authors.forEach((a) => { if (!byMe(a)) coauthors.add(a); }));
-    const jointPapers = S.publications.filter((p) => p.authors.length > 1).length;
-    const usedPlaces = new Set();
-    const collectWhere = (w) => (Array.isArray(w) ? w : w ? [w] : []).forEach((k) => { if (S.places && S.places[k]) usedPlaces.add(k); });
-    S.activities.forEach((a) => collectWhere(a.where));
-    S.cv.forEach((e) => collectWhere(e.where));
-
-    const cards = [
-      {
-        featured: true,
-        href: pageUrl("/research/"),
-        accent: "var(--blue)",
-        kicker: T("research.kicker"),
-        title: T("explore.research.title"),
-        desc: T("explore.research.desc"),
-        meta: T("explore.research.meta", { t: sets.length, q: qCount, p: mapCount })
-      },
-      {
-        href: pageUrl("/papers/"),
-        accent: "var(--green)",
-        kicker: T("pubs.kicker"),
-        title: T("explore.papers.title"),
-        desc: T("explore.papers.desc"),
-        meta: T("explore.papers.meta", { n: S.publications.length, pub: pubCount })
-      },
-      {
-        href: pageUrl("/people/"),
-        accent: "var(--coral)",
-        kicker: T("people.kicker"),
-        title: T("explore.people.title"),
-        desc: T("explore.people.desc"),
-        meta: T("explore.people.meta", { p: coauthors.size, n: jointPapers })
-      },
-      {
-        href: pageUrl("/activities/"),
-        accent: "var(--blue)",
-        kicker: T("acts.kicker"),
-        title: T("explore.activities.title"),
-        desc: T("explore.activities.desc"),
-        meta: T("explore.activities.meta", { e: S.activities.length, p: usedPlaces.size })
-      },
-      {
-        href: pageUrl("/cv/"),
-        accent: "var(--yellow)",
-        kicker: T("cv.kicker"),
-        title: T("explore.cv.title"),
-        desc: T("explore.cv.desc"),
-        meta: T("explore.cv.meta")
-      }
-    ];
-
-    $("#explore-grid").append(...cards.map((c) =>
-      h("a", { class: `explore-card card${c.featured ? " featured" : ""}`, href: c.href, style: `--c:${c.accent}` },
-        h("span", { class: "explore-accent", "aria-hidden": "true" }),
-        h("p", { class: "kicker" }, c.kicker),
-        h("h3", {}, c.title),
-        h("p", { class: "explore-desc" }, c.desc),
-        h("p", { class: "explore-meta" }, h("span", {}, c.meta), h("span", { class: "explore-go", "aria-hidden": "true" }, "→")))
-    ));
-  }
-
   // ---------- research map (Research page) ----------
   if ($("#research-text")) $("#research-text").innerHTML = tr(S.research);
 
@@ -1031,7 +964,7 @@
   };
 
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const els = document.querySelectorAll(".section-head, .map-wrap, .qmap-wrap, .people-wrap, .intro-grid > *, .explore-card, .project, .stories > li, .act-year, .tl");
+    const els = document.querySelectorAll(".section-head, .map-wrap, .qmap-wrap, .people-wrap, .intro-grid > *, .project, .stories > li, .act-year, .tl");
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
     }, { rootMargin: "0px 0px -6% 0px" });
