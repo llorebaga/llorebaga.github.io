@@ -40,6 +40,29 @@
   // Lower-case without accents, for search.
   const fold = (str) => String(str).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").toLowerCase();
   const icon = (path, vb = "0 0 24 24") => { const svg = s("svg", { viewBox: vb, "aria-hidden": "true" }); svg.innerHTML = `<path d="${path}"/>`; return svg; };
+  // Root-relative paths work identically from /, /research/, /papers/, /people/, /activities/, and /cv/.
+  const asset = (p) => (!p || /^(https?:|mailto:|\/)/.test(p) ? p : `/${p}`);
+  const urlLang = (() => { try { return new URLSearchParams(location.search).get("lang"); } catch (e) { return null; } })();
+  function pageUrl(path, hash = "", params = {}) {
+    const qs = new URLSearchParams();
+    if (urlLang) qs.set("lang", urlLang);
+    for (const [k, v] of Object.entries(params)) if (v != null && v !== "") qs.set(k, v);
+    const q = qs.toString();
+    return `${path}${q ? `?${q}` : ""}${hash}`;
+  }
+
+  // Keep legacy single-page bookmarks (/#research, /#pub-UGS, /#activities, etc.) working seamlessly.
+  const currentPage = (document.body && document.body.dataset.page) || "home";
+  if (currentPage === "home" && location.hash) {
+    const raw = location.hash;
+    if (raw === "#research") { location.replace(pageUrl("/research/")); return; }
+    if (raw === "#qmap" || raw === "#explained" || raw === "#projects" || raw.startsWith("#map-")) { location.replace(pageUrl("/research/", raw)); return; }
+    if (raw === "#papers" || raw === "#publications") { location.replace(pageUrl("/papers/")); return; }
+    if (raw.startsWith("#pub-")) { location.replace(pageUrl("/papers/", raw)); return; }
+    if (raw === "#people") { location.replace(pageUrl("/people/")); return; }
+    if (raw === "#activities" || raw === "#places") { location.replace(pageUrl("/activities/")); return; }
+    if (raw === "#cv") { location.replace(pageUrl("/cv/")); return; }
+  }
 
   const ICONS = {
     mail: "M2 5.5A2.5 2.5 0 0 1 4.5 3h15A2.5 2.5 0 0 1 22 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 18.5v-13Zm2.4.1L12 11.7l7.6-6.1a.5.5 0 0 0-.1 0h-15a.5.5 0 0 0-.1 0ZM20 7.9l-7.4 5.9a1 1 0 0 1-1.2 0L4 7.9v10.6c0 .3.2.5.5.5h15c.3 0 .5-.2.5-.5V7.9Z",
@@ -62,184 +85,18 @@
   const P = S.person;
   const pubById = Object.fromEntries(S.publications.map((p) => [p.id, p]));
   const topicKeys = Object.keys(S.topics);
-  const byMe = (a) => a === P.name;
-
-  // ---------- hero ----------
-  $("#photo").src = P.photo;
-  $("#name").textContent = P.name;
-  $("#role").textContent = tr(P.role);
-  $("#tagline").textContent = tr(P.tagline);
-  $("#affiliations").append(...P.affiliations.map((a) =>
-    h("li", {}, h("a", { href: a.url, target: "_blank", rel: "noopener" }, a.name, h("span", {}, tr(a.detail))))
-  ));
-  const social = (href, label, path, cls = "") =>
-    h("a", { class: `social ${cls}`, href, target: href.startsWith("mailto:") ? null : "_blank", rel: "noopener" }, icon(path), label);
-  $("#socials").append(
-    social(`mailto:${P.email}`, T("social.email"), ICONS.mail, "primary"),
-    social(P.links.scholar, "Scholar", ICONS.scholar),
-    social(P.links.github, "GitHub", ICONS.github),
-    social(P.links.linkedin, "LinkedIn", ICONS.linkedin),
-    social(P.links.cv, "CV", ICONS.cv)
-  );
-
-  // ---------- news & about ----------
-  // Only the three newest updates are shown; older ones stay in data.js.
-  // The bubble repeats the paper's map bubble, coloured by the kind of update.
-  $("#news").append(...S.news.slice(0, 3).map((n) => {
-    const p = n.paper && pubById[n.paper];
-    const kind = n.kind || (p ? p.status : "");
-    return h("li", { class: "news-item" },
-      h("span", { class: `news-bubble ${kind}${p && p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p ? p.id : ""),
-      h("div", {},
-        h("p", { class: "news-date" }, fmtMonth(n.date)),
-        h("p", { class: "news-text", html: tr(n.text) }),
-        p ? h("a", { class: "paper-link", href: `#story-${p.id}`, onclick: (e) => { e.preventDefault(); openStory(p.id); } }, T("news.read")) : null));
-  }));
-  $("#about").append(...tr(S.about).map((t) => h("p", { html: t })));
-  $("#research-text").innerHTML = tr(S.research);
-
-  // ---------- research map ----------
-  // A Venn diagram computed from data.js: one circle per topic, its centre at `angle` degrees from the
-  // middle. The `hub` topic is the label where all circles meet (with all: true it stands for every
-  // paper). Each paper sits in the region of exactly the topics it lists, at the deepest free spot.
-  const onMap = (p) => p.topics.length > 0 && p.map !== false;
-  const BR = 34;                                   // paper radius
-  const rad = (deg) => (deg * Math.PI) / 180;
   const hubKey = topicKeys.find((k) => S.topics[k].hub);
   const sets = topicKeys.filter((k) => k !== hubKey);
+  const onMap = (p) => p.topics.length > 0 && p.map !== false;
   const inTopic = (p, k) => p.topics.includes(k) || (k === hubKey && !!S.topics[k].all);
-  const RC = 265, D = 158;                         // circle radius; distance of each centre from the middle
-  const CEN = Object.fromEntries(sets.map((k, i) => {
-    const a = rad(S.topics[k].angle ?? (-90 + (360 * i) / sets.length));
-    return [k, [Math.cos(a) * D, Math.sin(a) * D, a]];
-  }));
-  const map = $("#map");
-  const lines = (k, x, y, size) => {
-    const words = tr(S.topics[k].mapLabel) || tr(S.topics[k].name).split(" ");
-    return words.map((w, i) => s("tspan", { x, y: y + (i - (words.length - 1) / 2) * size * 1.25 }, w));
-  };
-  // Topic names: inside the circle near its rim, towards `labelAngle` (default: away from the middle),
-  // pulled in until the whole name, as rendered, fits inside its own circle.
-  const LABEL = {};
-  for (const k of sets) {
-    const probe = s("text", { class: "m-set-label", visibility: "hidden" }, lines(k, 0, 8, 24));
-    map.append(probe);
-    const b = probe.getBBox();
-    probe.remove();
-    const a = S.topics[k].labelAngle != null ? rad(S.topics[k].labelAngle) : CEN[k][2], [cx, cy] = CEN[k];
-    const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]];
-    let t = RC - 30, lx, ly;
-    do { lx = cx + Math.cos(a) * t; ly = cy + Math.sin(a) * t; t -= 2; }
-    while (t > 0 && corners.some(([dx, dy]) => Math.hypot(lx + dx - cx, ly + dy - cy) > RC - 16));
-    LABEL[k] = { at: [lx, ly], zone: [lx + b.x + b.width / 2, ly + b.y + b.height / 2, Math.max(b.width, b.height) / 2 - 4] };
-  }
-  const keepOut = [[0, 0, hubKey ? 88 : 0], ...sets.map((k) => LABEL[k].zone)]; // [x, y, r] papers avoid
+  const byMe = (a) => a === P.name;
 
-  // How far (x, y) is from leaving the region of exactly the topics `ts` (negative: outside it).
-  function depth(x, y, ts) {
-    let m = Infinity;
-    for (const k of sets) {
-      const d = Math.hypot(x - CEN[k][0], y - CEN[k][1]);
-      m = Math.min(m, ts.includes(k) ? RC - d : d - RC);
-    }
-    for (const [zx, zy, zr] of keepOut) m = Math.min(m, Math.hypot(x - zx, y - zy) - zr);
-    return m;
-  }
-  // Papers grouped by region, oldest first so positions stay put as papers are added.
-  const groups = new Map();
-  S.publications.filter(onMap).sort((a, b) => (a.date > b.date ? 1 : -1)).forEach((p) => {
-    const ts = sets.filter((t) => p.topics.includes(t));
-    const k = ts.join("+");
-    if (!groups.has(k)) groups.set(k, { topics: ts, papers: [] });
-    groups.get(k).papers.push(p);
-  });
-  const placed = [];                               // {p, at}
-  const EXT = D + RC, STEP = 5, GAP = 2 * BR + 14;
-  for (const g of groups.values()) {
-    const cand = [];
-    for (let x = -EXT; x <= EXT; x += STEP) for (let y = -EXT; y <= EXT; y += STEP) {
-      const d = depth(x, y, g.topics);
-      if (d >= BR + 6) cand.push([x, y, d]);
-    }
-    cand.sort((a, b) => b[2] - a[2]);
-    const chosen = [];
-    for (const p of g.papers) {
-      // The deepest spot that keeps clear of the papers already in this region.
-      const c = cand.find(([x, y]) => chosen.every(([cx, cy]) => Math.hypot(x - cx, y - cy) >= GAP)) || cand[0] || [0, 0];
-      chosen.push(c);
-      placed.push({ p, at: [c[0], c[1]] });
-    }
-  }
-
-  const litables = []; // {node, keys:Set}
-  const reg = (node, keys) => { litables.push({ node, keys: new Set(keys) }); return node; };
-  const gSets = s("g"), gNames = s("g"), gPapers = s("g");
-  const hookTopic = (g, k) => {
-    g.addEventListener("mouseenter", () => preview({ topic: k }));
-    g.addEventListener("mouseleave", restore);
-    g.addEventListener("click", (e) => { e.stopPropagation(); select({ topic: k }); });
-    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select({ topic: k }); } });
-    return g;
-  };
-  sets.forEach((k, i) => {
-    const [cx, cy] = CEN[k], [lx, ly] = LABEL[k].at;
-    gSets.append(reg(hookTopic(s("g", {
-      class: "m-set", tabindex: 0, role: "button", "data-topic": k, style: `--c:${S.topics[k].color || "var(--blue)"};--d:${i * 0.14}s`,
-      "aria-label": T("map.topicAria", { name: tr(S.topics[k].name) })
-    }, s("circle", { cx, cy, r: RC })), k), [`t:${k}`]));
-    gNames.append(reg(s("text", { class: "m-set-label", "data-topic": k, style: `--c:${S.topics[k].color || "var(--blue)"}` }, lines(k, lx, ly + 8, 24)), [`t:${k}`]));
-  });
-  if (hubKey) {
-    gNames.append(reg(hookTopic(s("g", {
-      class: "m-hub", tabindex: 0, role: "button", "data-topic": hubKey, "aria-label": T("map.topicAria", { name: tr(S.topics[hubKey].name) })
-    }, s("circle", { cx: 0, cy: 0, r: 78 }), s("text", {}, lines(hubKey, 0, 7, 21))), hubKey), [`t:${hubKey}`]));
-  }
-  for (const { p, at: [cx, cy] } of placed) {
-    const g = reg(s("g", {
-      class: `m-paper ${p.status}${p.firstAuthor ? " first" : ""}`, tabindex: 0, role: "button",
-      "aria-label": `${p.id}: ${p.title} (${T(`tag.${p.status}`)}${p.firstAuthor ? `, ${T("tag.first")}` : ""})`, "data-id": p.id
-    }, s("g", { class: "bubble" }, s("circle", { cx, cy, r: BR }), s("text", { x: cx, y: cy }, p.id))), [`p:${p.id}`]);
-    g.addEventListener("mouseenter", () => preview({ paper: p.id }));
-    g.addEventListener("mouseleave", restore);
-    g.addEventListener("click", (e) => { e.stopPropagation(); select({ paper: p.id }); });
-    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select({ paper: p.id }); } });
-    gPapers.append(g);
-  }
-  map.append(gSets, gNames, gPapers);
-  {
-    const M = 8, xs = sets.map((k) => CEN[k][0]), ys = sets.map((k) => CEN[k][1]);
-    const x0 = Math.min(...xs) - RC - M, x1 = Math.max(...xs) + RC + M, y0 = Math.min(...ys) - RC - M, y1 = Math.max(...ys) + RC + M;
-    map.setAttribute("viewBox", [x0, y0, x1 - x0, y1 - y0].map((v) => Math.round(v)).join(" "));
-  }
-
-  let selected = null; // {paper} | {topic} | null
-  function highlight(state) {
-    litables.forEach(({ node }) => node.classList.remove("lit", "active"));
-    if (!state) { map.classList.remove("dimmed"); return; }
-    map.classList.add("dimmed");
-    const want = new Set();
-    if (state.paper) {
-      const p = pubById[state.paper];
-      want.add(`p:${p.id}`);
-      p.topics.forEach((t) => want.add(`t:${t}`));
-      if (hubKey && S.topics[hubKey].all) want.add(`t:${hubKey}`);
-    } else {
-      want.add(`t:${state.topic}`);
-      S.publications.filter((p) => onMap(p) && inTopic(p, state.topic)).forEach((p) => want.add(`p:${p.id}`));
-    }
-    litables.forEach(({ node, keys }) => {
-      if (![...keys].some((k) => want.has(k))) return;
-      node.classList.add("lit");
-      if (state.paper ? node.dataset.id === state.paper : node.dataset.topic === state.topic) node.classList.add("active");
-    });
-  }
-
-  const panel = $("#map-panel");
+  // Shared paper rendering helpers (used across Home, Research, Papers, and Co-authors).
   function tagsFor(p) {
     return [
       h("span", { class: `tag ${p.status}` }, T(`tag.${p.status}`)),
       p.firstAuthor ? h("span", { class: "tag" }, T("tag.first")) : null,
-      ...p.topics.map((t) => h("span", { class: "tag topic" }, tr(S.topics[t].name)))
+      ...p.topics.map((t) => h("span", { class: `tag topic topic-${t}` }, tr(S.topics[t].name)))
     ];
   }
   function linkButtons(p) {
@@ -251,466 +108,848 @@
   }
   const authorLine = (p) => p.authors.map((a, i) => [i ? ", " : "", byMe(a) ? h("strong", {}, a) : a]);
   const snippet = (text, n = 260) => text.length > n ? text.slice(0, text.lastIndexOf(" ", n)) + "…" : text;
+  const ILL = window.ILLUSTRATIONS || {};
+  const art = (p) => (ILL[p.id] || ILL._default || (() => ""))(p);
 
-  function panelDefault() {
-    panel.replaceChildren(
-      h("p", { class: "panel-hint" }, icon(ICONS.cursor), T("map.hint")),
-      h("ul", { class: "panel-topics" }, ...topicKeys.map((k) => {
-        const n = S.publications.filter((p) => onMap(p) && inTopic(p, k)).length;
-        return h("li", {}, h("button", { type: "button", onclick: () => select({ topic: k }), onmouseenter: () => highlight({ topic: k }), onmouseleave: () => highlight(selected) },
+  // Forward declarations for cross-section actions
+  let selectVenn = () => {};
+  let setPubFilter = (k) => { location.href = pageUrl("/papers/", "", { topic: k }); };
+  let setPubQuery = (q) => { location.href = pageUrl("/papers/", "", { q }); };
+  let focusPub = (id) => { location.href = pageUrl("/papers/", `#pub-${id}`); };
+  let openCite = () => {};
+  let openStory = (id) => { location.href = pageUrl("/papers/", `#story-${id}`); };
+
+  // ---------- hero (Home) ----------
+  if ($(".hero")) {
+    $("#photo").src = asset(P.photo);
+    $("#name").textContent = P.name;
+    $("#role").textContent = tr(P.role);
+    $("#tagline").textContent = tr(P.tagline);
+    $("#affiliations").append(...P.affiliations.map((a) =>
+      h("li", {}, h("a", { href: a.url, target: "_blank", rel: "noopener" }, a.name, h("span", {}, tr(a.detail))))
+    ));
+    const social = (href, label, path, cls = "") =>
+      h("a", { class: `social ${cls}`, href, target: href.startsWith("mailto:") ? null : "_blank", rel: "noopener" }, icon(path), label);
+    $("#socials").append(
+      social(`mailto:${P.email}`, T("social.email"), ICONS.mail, "primary"),
+      social(P.links.scholar, "Scholar", ICONS.scholar),
+      social(P.links.github, "GitHub", ICONS.github),
+      social(P.links.linkedin, "LinkedIn", ICONS.linkedin),
+      social(asset(P.links.cv), "CV", ICONS.cv)
+    );
+  }
+
+  // ---------- news & about (Home) ----------
+  if ($("#news")) {
+    // Only the three newest updates are shown; older ones stay in data.js.
+    // The bubble repeats the paper's map bubble, coloured by the kind of update.
+    $("#news").append(...S.news.slice(0, 3).map((n) => {
+      const p = n.paper && pubById[n.paper];
+      const kind = n.kind || (p ? p.status : "");
+      return h("li", { class: "news-item" },
+        h("span", { class: `news-bubble ${kind}${p && p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p ? p.id : ""),
+        h("div", {},
+          h("p", { class: "news-date" }, fmtMonth(n.date)),
+          h("p", { class: "news-text", html: tr(n.text) }),
+          p ? h("a", { class: "paper-link", href: pageUrl("/papers/", `#story-${p.id}`), onclick: (e) => { e.preventDefault(); openStory(p.id); } }, T("news.read")) : null));
+    }));
+    const newsAll = $(".news-all");
+    if (newsAll) newsAll.href = pageUrl("/papers/");
+  }
+  if ($("#about")) {
+    $("#about").append(...tr(S.about).map((t) => h("p", { html: t })));
+  }
+
+  // ---------- homepage section directory (Home) ----------
+  if ($("#explore-grid")) {
+    const mapCount = S.publications.filter(onMap).length;
+    const qCount = S.researchMap ? S.researchMap.questions.length : 0;
+    const pubCount = S.publications.filter((p) => p.status === "published").length;
+    const coauthors = new Set();
+    S.publications.forEach((p) => p.authors.forEach((a) => { if (!byMe(a)) coauthors.add(a); }));
+    const jointPapers = S.publications.filter((p) => p.authors.length > 1).length;
+    const usedPlaces = new Set();
+    const collectWhere = (w) => (Array.isArray(w) ? w : w ? [w] : []).forEach((k) => { if (S.places && S.places[k]) usedPlaces.add(k); });
+    S.activities.forEach((a) => collectWhere(a.where));
+    S.cv.forEach((e) => collectWhere(e.where));
+
+    const cards = [
+      {
+        featured: true,
+        href: pageUrl("/research/"),
+        accent: "var(--blue)",
+        kicker: T("research.kicker"),
+        title: T("explore.research.title"),
+        desc: T("explore.research.desc"),
+        meta: T("explore.research.meta", { t: sets.length, q: qCount, p: mapCount })
+      },
+      {
+        href: pageUrl("/papers/"),
+        accent: "var(--green)",
+        kicker: T("pubs.kicker"),
+        title: T("explore.papers.title"),
+        desc: T("explore.papers.desc"),
+        meta: T("explore.papers.meta", { n: S.publications.length, pub: pubCount })
+      },
+      {
+        href: pageUrl("/people/"),
+        accent: "var(--coral)",
+        kicker: T("people.kicker"),
+        title: T("explore.people.title"),
+        desc: T("explore.people.desc"),
+        meta: T("explore.people.meta", { p: coauthors.size, n: jointPapers })
+      },
+      {
+        href: pageUrl("/activities/"),
+        accent: "var(--blue)",
+        kicker: T("acts.kicker"),
+        title: T("explore.activities.title"),
+        desc: T("explore.activities.desc"),
+        meta: T("explore.activities.meta", { e: S.activities.length, p: usedPlaces.size })
+      },
+      {
+        href: pageUrl("/cv/"),
+        accent: "var(--yellow)",
+        kicker: T("cv.kicker"),
+        title: T("explore.cv.title"),
+        desc: T("explore.cv.desc"),
+        meta: T("explore.cv.meta")
+      }
+    ];
+
+    $("#explore-grid").append(...cards.map((c) =>
+      h("a", { class: `explore-card card${c.featured ? " featured" : ""}`, href: c.href, style: `--c:${c.accent}` },
+        h("span", { class: "explore-accent", "aria-hidden": "true" }),
+        h("p", { class: "kicker" }, c.kicker),
+        h("h3", {}, c.title),
+        h("p", { class: "explore-desc" }, c.desc),
+        h("p", { class: "explore-meta" }, h("span", {}, c.meta), h("span", { class: "explore-go", "aria-hidden": "true" }, "→")))
+    ));
+  }
+
+  // ---------- research map (Research page) ----------
+  if ($("#research-text")) $("#research-text").innerHTML = tr(S.research);
+
+  const map = $("#map");
+  if (map) {
+    // A Venn diagram computed from data.js: one circle per topic, its centre at `angle` degrees from the
+    // middle. The `hub` topic is the label where all circles meet (with all: true it stands for every
+    // paper). Each paper sits in the region of exactly the topics it lists, at the deepest free spot.
+    const BR = 34;                                   // paper radius
+    const rad = (deg) => (deg * Math.PI) / 180;
+    const RC = 265, D = 158;                         // circle radius; distance of each centre from the middle
+    const CEN = Object.fromEntries(sets.map((k, i) => {
+      const a = rad(S.topics[k].angle ?? (-90 + (360 * i) / sets.length));
+      return [k, [Math.cos(a) * D, Math.sin(a) * D, a]];
+    }));
+    const lines = (k, x, y, size) => {
+      const words = tr(S.topics[k].mapLabel) || tr(S.topics[k].name).split(" ");
+      return words.map((w, i) => s("tspan", { x, y: y + (i - (words.length - 1) / 2) * size * 1.25 }, w));
+    };
+    // Topic names: inside the circle near its rim, towards `labelAngle` (default: away from the middle),
+    // pulled in until the whole name, as rendered, fits inside its own circle.
+    const LABEL = {};
+    for (const k of sets) {
+      const probe = s("text", { class: "m-set-label", visibility: "hidden" }, lines(k, 0, 8, 24));
+      map.append(probe);
+      const b = probe.getBBox();
+      probe.remove();
+      const a = S.topics[k].labelAngle != null ? rad(S.topics[k].labelAngle) : CEN[k][2], [cx, cy] = CEN[k];
+      const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]];
+      let t = RC - 30, lx, ly;
+      do { lx = cx + Math.cos(a) * t; ly = cy + Math.sin(a) * t; t -= 2; }
+      while (t > 0 && corners.some(([dx, dy]) => Math.hypot(lx + dx - cx, ly + dy - cy) > RC - 16));
+      LABEL[k] = { at: [lx, ly], zone: [lx + b.x + b.width / 2, ly + b.y + b.height / 2, Math.max(b.width, b.height) / 2 - 4] };
+    }
+    const keepOut = [[0, 0, hubKey ? 88 : 0], ...sets.map((k) => LABEL[k].zone)]; // [x, y, r] papers avoid
+
+    // How far (x, y) is from leaving the region of exactly the topics `ts` (negative: outside it).
+    function depth(x, y, ts) {
+      let m = Infinity;
+      for (const k of sets) {
+        const d = Math.hypot(x - CEN[k][0], y - CEN[k][1]);
+        m = Math.min(m, ts.includes(k) ? RC - d : d - RC);
+      }
+      for (const [zx, zy, zr] of keepOut) m = Math.min(m, Math.hypot(x - zx, y - zy) - zr);
+      return m;
+    }
+    // Papers grouped by region, oldest first so positions stay put as papers are added.
+    const groups = new Map();
+    S.publications.filter(onMap).sort((a, b) => (a.date > b.date ? 1 : -1)).forEach((p) => {
+      const ts = sets.filter((t) => p.topics.includes(t));
+      const k = ts.join("+");
+      if (!groups.has(k)) groups.set(k, { topics: ts, papers: [] });
+      groups.get(k).papers.push(p);
+    });
+    const placed = [];                               // {p, at}
+    const EXT = D + RC, STEP = 5, GAP = 2 * BR + 14;
+    for (const g of groups.values()) {
+      const cand = [];
+      for (let x = -EXT; x <= EXT; x += STEP) for (let y = -EXT; y <= EXT; y += STEP) {
+        const d = depth(x, y, g.topics);
+        if (d >= BR + 6) cand.push([x, y, d]);
+      }
+      cand.sort((a, b) => b[2] - a[2]);
+      const chosen = [];
+      for (const p of g.papers) {
+        // The deepest spot that keeps clear of the papers already in this region.
+        const c = cand.find(([x, y]) => chosen.every(([cx, cy]) => Math.hypot(x - cx, y - cy) >= GAP)) || cand[0] || [0, 0];
+        chosen.push(c);
+        placed.push({ p, at: [c[0], c[1]] });
+      }
+    }
+
+    const litables = []; // {node, keys:Set}
+    const reg = (node, keys) => { litables.push({ node, keys: new Set(keys) }); return node; };
+    const gSets = s("g"), gNames = s("g"), gLinks = s("g", { class: "m-links", "aria-hidden": "true" }), gPapers = s("g");
+    const hookTopic = (g, k) => {
+      g.addEventListener("mouseenter", () => preview({ topic: k }));
+      g.addEventListener("mouseleave", restore);
+      g.addEventListener("click", (e) => { e.stopPropagation(); select({ topic: k }); });
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select({ topic: k }); } });
+      return g;
+    };
+    sets.forEach((k, i) => {
+      const [cx, cy] = CEN[k], [lx, ly] = LABEL[k].at;
+      gSets.append(reg(hookTopic(s("g", {
+        class: "m-set", tabindex: 0, role: "button", "data-topic": k, style: `--c:${S.topics[k].color || "var(--blue)"};--d:${i * 0.14}s`,
+        "aria-label": T("map.topicAria", { name: tr(S.topics[k].name) })
+      }, s("circle", { cx, cy, r: RC })), k), [`t:${k}`]));
+      gNames.append(reg(s("text", { class: "m-set-label", "data-topic": k, style: `--c:${S.topics[k].color || "var(--blue)"}` }, lines(k, lx, ly + 8, 24)), [`t:${k}`]));
+    });
+    if (hubKey) {
+      gNames.append(reg(hookTopic(s("g", {
+        class: "m-hub", tabindex: 0, role: "button", "data-topic": hubKey, "aria-label": T("map.topicAria", { name: tr(S.topics[hubKey].name) })
+      }, s("circle", { cx: 0, cy: 0, r: 78 }), s("text", {}, lines(hubKey, 0, 7, 21))), hubKey), [`t:${hubKey}`]));
+    }
+    // Subtle cross-paper connection curves that illuminate when a paper is hovered or pinned.
+    const placedById = Object.fromEntries(placed.map((x) => [x.p.id, x.at]));
+    const vennLinks = [];
+    for (const lk of (S.researchMap && S.researchMap.links) || []) {
+      const a = placedById[lk.from], b = placedById[lk.to];
+      if (!a || !b) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1], dist = Math.hypot(dx, dy);
+      if (dist < BR * 2.1) continue;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      const nx = -dy / dist, ny = dx / dist;
+      const bend = Math.min(64, dist * 0.24);
+      // Pick the bend side with better clearance from other paper bubbles and the central hub text.
+      const clearance = (cx, cy) => {
+        const qx = 0.25 * a[0] + 0.5 * cx + 0.25 * b[0], qy = 0.25 * a[1] + 0.5 * cy + 0.25 * b[1];
+        let minD = Math.hypot(qx, qy) - 62;
+        for (const { p, at: [px, py] } of placed) {
+          if (p.id === lk.from || p.id === lk.to) continue;
+          minD = Math.min(minD, Math.hypot(qx - px, qy - py) - BR);
+        }
+        return minD;
+      };
+      const p1 = [mx + nx * bend, my + ny * bend], p2 = [mx - nx * bend, my - ny * bend];
+      const [cpx, cpy] = clearance(p1[0], p1[1]) >= clearance(p2[0], p2[1]) ? p1 : p2;
+      const sa = Math.atan2(cpy - a[1], cpx - a[0]);
+      const ea = Math.atan2(b[1] - cpy, b[0] - cpx);
+      const sx = a[0] + Math.cos(sa) * (BR + 4), sy = a[1] + Math.sin(sa) * (BR + 4);
+      const ex = b[0] - Math.cos(ea) * (BR + 6), ey = b[1] - Math.sin(ea) * (BR + 6);
+      const lg = s("g", { class: `m-link ${lk.kind}` },
+        s("path", { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${cpx.toFixed(1)} ${cpy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}` }));
+      if (lk.kind === "extends") {
+        const sz = 9;
+        const tip = [ex + Math.cos(ea) * 2, ey + Math.sin(ea) * 2];
+        const h1 = [tip[0] - sz * Math.cos(ea - 0.45), tip[1] - sz * Math.sin(ea - 0.45)];
+        const h2 = [tip[0] - sz * Math.cos(ea + 0.45), tip[1] - sz * Math.sin(ea + 0.45)];
+        lg.append(s("polygon", { class: "m-link-head", points: `${tip[0].toFixed(1)},${tip[1].toFixed(1)} ${h1[0].toFixed(1)},${h1[1].toFixed(1)} ${h2[0].toFixed(1)},${h2[1].toFixed(1)}` }));
+      }
+      gLinks.append(lg);
+      vennLinks.push({ node: lg, from: lk.from, to: lk.to });
+    }
+    for (const { p, at: [cx, cy] } of placed) {
+      const g = reg(s("g", {
+        class: `m-paper ${p.status}${p.firstAuthor ? " first" : ""}`, tabindex: 0, role: "button",
+        "aria-label": `${p.id}: ${p.title} (${T(`tag.${p.status}`)}${p.firstAuthor ? `, ${T("tag.first")}` : ""})`, "data-id": p.id
+      }, s("g", { class: "bubble" }, s("circle", { cx, cy, r: BR }), s("text", { x: cx, y: cy, class: p.id.length >= 6 ? "long" : null }, p.id))), [`p:${p.id}`]);
+      g.addEventListener("mouseenter", () => preview({ paper: p.id }));
+      g.addEventListener("mouseleave", restore);
+      g.addEventListener("click", (e) => { e.stopPropagation(); select({ paper: p.id }); });
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select({ paper: p.id }); } });
+      gPapers.append(g);
+    }
+    map.append(gSets, gNames, gLinks, gPapers);
+    {
+      const M = 8, xs = sets.map((k) => CEN[k][0]), ys = sets.map((k) => CEN[k][1]);
+      const x0 = Math.min(...xs) - RC - M, x1 = Math.max(...xs) + RC + M, y0 = Math.min(...ys) - RC - M, y1 = Math.max(...ys) + RC + M;
+      map.setAttribute("viewBox", [x0, y0, x1 - x0, y1 - y0].map((v) => Math.round(v)).join(" "));
+    }
+
+    let selected = null; // {paper} | {topic} | null
+    function highlight(state) {
+      litables.forEach(({ node }) => node.classList.remove("lit", "active", "neighbor"));
+      vennLinks.forEach(({ node }) => node.classList.remove("lit"));
+      if (!state) { map.classList.remove("dimmed"); return; }
+      map.classList.add("dimmed");
+      const want = new Set();
+      const neighbors = new Set();
+      if (state.paper) {
+        const p = pubById[state.paper];
+        want.add(`p:${p.id}`);
+        p.topics.forEach((t) => want.add(`t:${t}`));
+        if (hubKey && S.topics[hubKey].all) want.add(`t:${hubKey}`);
+        vennLinks.forEach((l) => {
+          if (l.from === p.id || l.to === p.id) {
+            l.node.classList.add("lit");
+            neighbors.add(`p:${l.from === p.id ? l.to : l.from}`);
+          }
+        });
+      } else {
+        want.add(`t:${state.topic}`);
+        S.publications.filter((p) => onMap(p) && inTopic(p, state.topic)).forEach((p) => want.add(`p:${p.id}`));
+      }
+      litables.forEach(({ node, keys }) => {
+        if ([...keys].some((k) => want.has(k))) {
+          node.classList.add("lit");
+          if (state.paper ? node.dataset.id === state.paper : node.dataset.topic === state.topic) node.classList.add("active");
+        } else if ([...keys].some((k) => neighbors.has(k))) {
+          node.classList.add("neighbor");
+        }
+      });
+    }
+
+    const panel = $("#map-panel");
+    function panelDefault() {
+      panel.replaceChildren(
+        h("p", { class: "panel-hint" }, icon(ICONS.cursor), T("map.hint")),
+        h("ul", { class: "panel-topics" }, ...topicKeys.map((k) => {
+          const n = S.publications.filter((p) => onMap(p) && inTopic(p, k)).length;
+          const color = S.topics[k].color || "var(--ink-soft)";
+          return h("li", {}, h("button", {
+            type: "button", class: k === hubKey ? "is-hub" : null, style: `--c:${color}`,
+            onclick: () => select({ topic: k }), onmouseenter: () => highlight({ topic: k }), onmouseleave: () => highlight(selected)
+          },
+            h("h3", {}, tr(S.topics[k].name)),
+            h("p", {}, tr(S.topics[k].blurb)),
+            h("p", { class: "count" }, T("map.papers", { n }))));
+        }))
+      );
+    }
+    function panelPaper(p) {
+      const rm = S.researchMap;
+      const summary = rm && rm.paperSummary && rm.paperSummary[p.id];
+      const conns = rm && rm.links ? rm.links.filter((l) => l.from === p.id || l.to === p.id) : [];
+      panel.replaceChildren(
+        h("button", { class: "panel-back", type: "button", onclick: () => select(null) }, T("map.back")),
+        h("div", { class: "panel-paper" },
+          h("div", { class: "tagrow" }, tagsFor(p)),
+          h("h3", {}, p.title),
+          h("p", { class: "authors" }, authorLine(p)),
+          h("p", { class: "venue" }, `${tr(p.venue)} · ${fmtMonth(p.date)}`),
+          summary
+            ? h("div", { class: "panel-qa" },
+                h("p", { class: "panel-q" }, h("span", { class: "panel-qa-label" }, T("map.question")), tr(summary.question)),
+                h("p", { class: "panel-a" }, tr(summary.answer)))
+            : h("p", { class: "snippet" }, p.plain ? tr(p.plain.hook) : h("span", { lang: "en" }, snippet(p.abstract))),
+          conns.length
+            ? h("div", { class: "panel-conns" },
+                h("p", { class: "panel-qa-label" }, T("map.connects")),
+                h("ul", {}, ...conns.map((l) => {
+                  const otherId = l.from === p.id ? l.to : l.from;
+                  const arrow = l.kind === "extends" ? (l.from === p.id ? "→" : "←") : "↔";
+                  return h("li", {}, h("button", {
+                    type: "button",
+                    onclick: () => select({ paper: otherId }),
+                    onmouseenter: () => highlight({ paper: otherId }),
+                    onmouseleave: () => highlight(selected)
+                  },
+                    h("span", { class: "pc-arrow", "aria-hidden": "true" }, arrow),
+                    h("strong", {}, otherId),
+                    h("span", { class: "pc-short" }, tr(l.short))));
+                })))
+            : null),
+        h("div", { class: "links" },
+          p.plain ? h("button", { class: "link-btn accent", type: "button", onclick: () => openStory(p.id) }, icon(ICONS.book), T("story.short")) : null,
+          ...linkButtons(p),
+          rm ? h("button", { class: "link-btn", type: "button", onclick: () => { if (window.QuestionMap) window.QuestionMap.selectPaper(p.id, true); } }, T("map.seeQmap")) : null,
+          h("a", { class: "link-btn", href: pageUrl("/papers/", `#pub-${p.id}`), onclick: (e) => { if (document.getElementById(`pub-${p.id}`)) { e.preventDefault(); focusPub(p.id); } } }, icon(ICONS.arrow), T("map.inList")))
+      );
+    }
+    function panelTopic(k) {
+      const papers = S.publications.filter((p) => onMap(p) && inTopic(p, k));
+      const filterKey = k === hubKey && S.topics[k].all ? "all" : k;
+      panel.replaceChildren(
+        h("button", { class: "panel-back", type: "button", onclick: () => select(null) }, T("map.back")),
+        h("div", { class: "panel-paper" },
+          h("p", { class: "kicker" }, T("map.topic")),
           h("h3", {}, tr(S.topics[k].name)),
-          h("p", {}, tr(S.topics[k].blurb)),
-          h("p", { class: "count" }, T("map.papers", { n }))));
-      }))
-    );
-  }
-  function panelPaper(p) {
-    panel.replaceChildren(
-      h("button", { class: "panel-back", type: "button", onclick: () => select(null) }, T("map.back")),
-      h("div", { class: "panel-paper" },
-        h("div", { class: "tagrow" }, tagsFor(p)),
-        h("h3", {}, p.title),
-        h("p", { class: "authors" }, authorLine(p)),
-        h("p", { class: "venue" }, `${tr(p.venue)} · ${fmtMonth(p.date)}`),
-        h("p", { class: "snippet" }, p.plain ? tr(p.plain.hook) : h("span", { lang: "en" }, snippet(p.abstract)))),
-      h("div", { class: "links" },
-        p.plain ? h("button", { class: "link-btn accent", type: "button", onclick: () => openStory(p.id) }, icon(ICONS.book), T("story.short")) : null,
-        ...linkButtons(p),
-        h("a", { class: "link-btn", href: `#pub-${p.id}`, onclick: (e) => { e.preventDefault(); focusPub(p.id); } }, icon(ICONS.arrow), T("map.inList")))
-    );
-  }
-  function panelTopic(k) {
-    const papers = S.publications.filter((p) => onMap(p) && inTopic(p, k));
-    panel.replaceChildren(
-      h("button", { class: "panel-back", type: "button", onclick: () => select(null) }, T("map.back")),
-      h("div", { class: "panel-paper" },
-        h("p", { class: "kicker" }, T("map.topic")),
-        h("h3", {}, tr(S.topics[k].name)),
-        h("p", { class: "snippet", style: "margin-top:10px" }, tr(S.topics[k].blurb))),
-      h("ul", { class: "panel-topics", style: "gap:4px;margin-bottom:16px" }, ...papers.map((p) =>
-        h("li", {}, h("button", { type: "button", onclick: () => select({ paper: p.id }), onmouseenter: () => highlight({ paper: p.id }), onmouseleave: () => highlight(selected) },
-          h("p", { style: "margin:0;font-size:14px" }, h("strong", {}, p.id), " · ", p.title))))),
-      h("div", { class: "links" },
-        window.SITE.explainers && window.SITE.explainers[k] ? h("a", { class: "link-btn", href: "#explained", onclick: (e) => { e.preventDefault(); if (window.Explainer) window.Explainer.open(k); } }, icon(ICONS.cursor), T("map.explain")) : null,
-        h("a", { class: "link-btn", href: "#publications", onclick: (e) => { e.preventDefault(); setPubFilter(pubFilters.some((f) => f.key === k) ? k : "all"); $("#publications").scrollIntoView(); } }, icon(ICONS.arrow), T("map.filter")))
-    );
-  }
-  function render(state) {
-    if (!state) panelDefault();
-    else if (state.paper) panelPaper(pubById[state.paper]);
-    else panelTopic(state.topic);
-  }
-  function preview(state) { highlight(state); render(state); }
-  function restore() { highlight(selected); render(selected); }
-  function select(state) { selected = state; restore(); }
-  map.addEventListener("click", (e) => { if (e.target === map) select(null); });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && selected && !document.querySelector("dialog[open]")) select(null);
-  });
-  panelDefault();
+          h("p", { class: "snippet", style: "margin-top:10px" }, tr(S.topics[k].blurb))),
+        h("ul", { class: "panel-topics", style: "gap:4px;margin-bottom:16px" }, ...papers.map((p) =>
+          h("li", {}, h("button", { type: "button", onclick: () => select({ paper: p.id }), onmouseenter: () => highlight({ paper: p.id }), onmouseleave: () => highlight(selected) },
+            h("p", { style: "margin:0;font-size:14px" }, h("strong", {}, p.id), " · ", p.title))))),
+        h("div", { class: "links" },
+          window.SITE.explainers && window.SITE.explainers[k] ? h("a", { class: "link-btn", href: "#explained", onclick: (e) => { e.preventDefault(); if (window.Explainer) window.Explainer.open(k); } }, icon(ICONS.cursor), T("map.explain")) : null,
+          h("a", { class: "link-btn", href: pageUrl("/papers/", "", filterKey === "all" ? {} : { topic: filterKey }), onclick: (e) => { if ($("#publications")) { e.preventDefault(); setPubFilter(filterKey); $("#publications").scrollIntoView(); } } }, icon(ICONS.arrow), T("map.filter")))
+      );
+    }
+    function render(state) {
+      if (!state) panelDefault();
+      else if (state.paper) panelPaper(pubById[state.paper]);
+      else panelTopic(state.topic);
+    }
+    function preview(state) { highlight(state); render(state); }
+    function restore() { highlight(selected); render(selected); }
+    function select(state) { selected = state; restore(); }
+    selectVenn = select;
+    map.addEventListener("click", (e) => { if (e.target === map) select(null); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && selected && !document.querySelector("dialog[open]")) select(null);
+    });
+    panelDefault();
 
-  // Entrance: topics grow, edges draw, papers pop in, the first time the map is seen.
-  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    map.querySelectorAll(".m-paper .bubble").forEach((b, i) => b.style.setProperty("--d", `${0.75 + i * 0.07}s`));
-    map.classList.add("pre");
-    const mio = new IntersectionObserver((entries) => {
-      if (!entries.some((en) => en.isIntersecting)) return;
-      mio.disconnect();
-      map.classList.add("play");
-      setTimeout(() => map.classList.remove("pre", "play"), 2200);
-    }, { threshold: 0.3 });
-    mio.observe(map);
+    // Entrance: topics grow, edges draw, papers pop in, the first time the map is seen.
+    if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      map.querySelectorAll(".m-paper .bubble").forEach((b, i) => b.style.setProperty("--d", `${0.75 + i * 0.07}s`));
+      map.classList.add("pre");
+      const mio = new IntersectionObserver((entries) => {
+        if (!entries.some((en) => en.isIntersecting)) return;
+        mio.disconnect();
+        map.classList.add("play");
+        setTimeout(() => map.classList.remove("pre", "play"), 2200);
+      }, { threshold: 0.25 });
+      mio.observe(map);
+    }
   }
 
-  // ---------- publications ----------
-  const pubFilters = [
-    { key: "all", label: T("pubs.all"), test: () => true },
-    ...topicKeys.filter((k) => !(k === hubKey && S.topics[k].all)).map((k) => ({ key: k, label: tr(S.topics[k].name), test: (p) => p.topics.includes(k) })),
-    { key: "first", label: T("pubs.first"), test: (p) => p.firstAuthor },
-    { key: "published", label: T("pubs.published"), test: (p) => p.status === "published" }
-  ];
-  let pubFilter = "all", pubQuery = "";
-  const pubList = $("#stories"), pubEmpty = $("#pubs-empty");
-  const pubFilterBar = $("#pub-filters");
-  pubFilterBar.append(...pubFilters.map((f) =>
-    h("button", { class: "chip", type: "button", "data-key": f.key, "aria-pressed": String(f.key === pubFilter), onclick: () => setPubFilter(f.key) },
-      f.label, h("span", { class: "n" }, String(S.publications.filter(f.test).length)))
-  ));
-  const pubSearch = h("input", {
-    class: "pub-search-input", type: "search", placeholder: T("pubs.search"), "aria-label": T("pubs.search"),
-    oninput: (e) => { pubQuery = e.target.value; renderPubs(); }
-  });
-  pubFilterBar.append(h("label", { class: "pub-search" }, icon(ICONS.search), pubSearch));
-  const haystack = (p) => fold([p.id, p.title, p.authors.join(" "), tr(p.venue), p.date.slice(0, 4), p.abstract, p.plain ? tr(p.plain.hook) : ""].join(" "));
-  function setPubFilter(key) {
-    pubFilter = key;
-    pubFilterBar.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.key === key)));
+  // ---------- publications (Papers page) ----------
+  const pubList = $("#stories");
+  if (pubList) {
+    const pubFilters = [
+      { key: "all", label: T("pubs.all"), test: () => true },
+      ...topicKeys.filter((k) => !(k === hubKey && S.topics[k].all)).map((k) => ({ key: k, label: tr(S.topics[k].name), test: (p) => p.topics.includes(k) })),
+      { key: "first", label: T("pubs.first"), test: (p) => p.firstAuthor },
+      { key: "published", label: T("pubs.published"), test: (p) => p.status === "published" }
+    ];
+    let pubFilter = "all", pubQuery = "";
+    const pubEmpty = $("#pubs-empty");
+    const pubFilterBar = $("#pub-filters");
+    pubFilterBar.append(...pubFilters.map((f) =>
+      h("button", { class: "chip", type: "button", "data-key": f.key, "aria-pressed": String(f.key === pubFilter), onclick: () => setPubFilter(f.key) },
+        f.label, h("span", { class: "n" }, String(S.publications.filter(f.test).length)))
+    ));
+    const pubSearch = h("input", {
+      class: "pub-search-input", type: "search", placeholder: T("pubs.search"), "aria-label": T("pubs.search"),
+      oninput: (e) => { pubQuery = e.target.value; renderPubs(); }
+    });
+    pubFilterBar.append(h("label", { class: "pub-search" }, icon(ICONS.search), pubSearch));
+    const haystack = (p) => fold([p.id, p.title, p.authors.join(" "), tr(p.venue), p.date.slice(0, 4), p.abstract, p.plain ? tr(p.plain.hook) : ""].join(" "));
+    setPubFilter = (key) => {
+      if (!pubFilters.some((x) => x.key === key)) key = "all";
+      pubFilter = key;
+      pubFilterBar.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.key === key)));
+      renderPubs();
+    };
+    setPubQuery = (q) => { pubQuery = q; pubSearch.value = q; renderPubs(); };
+    // One illustrated card per paper (newest first, as in data.js). The card opens the plain-words
+    // story; the row underneath keeps the quick links. Drawings come from illustrations.js.
+    function pubCard(p) {
+      return h("li", { id: `pub-${p.id}` },
+        h("article", { class: "story-card card" },
+          h("a", { class: "story-open", href: `#story-${p.id}`, onclick: (e) => { e.preventDefault(); openStory(p.id); } },
+            h("div", { class: "story-art", html: art(p) }),
+            h("div", { class: "story-card-body" },
+              h("p", { class: "story-meta" },
+                h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
+                `${p.date.slice(0, 4)} · ${T(`tag.${p.status}`)}`),
+              h("h3", {}, p.title),
+              h("p", { class: "story-authors" }, authorLine(p)),
+              h("p", { class: "story-venue" }, tr(p.venue)),
+              p.plain ? h("p", { class: "story-hook" }, tr(p.plain.hook)) : null)),
+          h("div", { class: "story-actions links" },
+            ...linkButtons(p),
+            h("button", { class: "link-btn", type: "button", onclick: () => openCite(p.id) }, icon(ICONS.quote), T("pubs.cite")))));
+    }
+    function renderPubs() {
+      const f = pubFilters.find((x) => x.key === pubFilter);
+      const words = fold(pubQuery).split(/\s+/).filter(Boolean);
+      const items = S.publications.filter((p) => f.test(p) && words.every((w) => haystack(p).includes(w)));
+      pubList.replaceChildren(...items.map(pubCard));
+      pubEmpty.hidden = items.length > 0;
+      pubEmpty.textContent = T("pubs.empty");
+    }
+    focusPub = (id, instant = false) => {
+      if (!document.getElementById(`pub-${id}`)) { pubQuery = ""; pubSearch.value = ""; setPubFilter("all"); }
+      const li = document.getElementById(`pub-${id}`);
+      if (!li) return;
+      const card = li.querySelector(".story-card");
+      li.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" });
+      card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
+      setTimeout(() => card.classList.remove("flash"), 1800);
+      history.replaceState(null, "", `#pub-${id}`);
+    };
+    // Support pre-filtered arrivals like /papers/?topic=qc or /papers/?q=Jakub
+    try {
+      const qs = new URLSearchParams(location.search);
+      const initTopic = qs.get("topic");
+      const initQ = qs.get("q");
+      if (initTopic && pubFilters.some((x) => x.key === initTopic)) pubFilter = initTopic;
+      if (initQ) { pubQuery = initQ; pubSearch.value = initQ; }
+      pubFilterBar.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.key === pubFilter)));
+    } catch (e) {}
     renderPubs();
   }
-  function setPubQuery(q) { pubQuery = q; pubSearch.value = q; renderPubs(); }
-  // One illustrated card per paper (newest first, as in data.js). The card opens the plain-words
-  // story; the row underneath keeps the quick links. Drawings come from illustrations.js.
-  const ILL = window.ILLUSTRATIONS || {};
-  const art = (p) => (ILL[p.id] || ILL._default)(p);
-  function pubCard(p) {
-    return h("li", { id: `pub-${p.id}` },
-      h("article", { class: "story-card card" },
-        h("a", { class: "story-open", href: `#story-${p.id}`, onclick: (e) => { e.preventDefault(); openStory(p.id); } },
-          h("div", { class: "story-art", html: art(p) }),
-          h("div", { class: "story-card-body" },
-            h("p", { class: "story-meta" },
-              h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
-              `${p.date.slice(0, 4)} · ${T(`tag.${p.status}`)}`),
-            h("h3", {}, p.title),
-            h("p", { class: "story-authors" }, authorLine(p)),
-            h("p", { class: "story-venue" }, tr(p.venue)),
-            p.plain ? h("p", { class: "story-hook" }, tr(p.plain.hook)) : null)),
-        h("div", { class: "story-actions links" },
-          ...linkButtons(p),
-          h("button", { class: "link-btn", type: "button", onclick: () => openCite(p.id) }, icon(ICONS.quote), T("pubs.cite")))));
-  }
-  function renderPubs() {
-    const f = pubFilters.find((x) => x.key === pubFilter);
-    const words = fold(pubQuery).split(/\s+/).filter(Boolean);
-    const items = S.publications.filter((p) => f.test(p) && words.every((w) => haystack(p).includes(w)));
-    pubList.replaceChildren(...items.map(pubCard));
-    pubEmpty.hidden = items.length > 0;
-    pubEmpty.textContent = T("pubs.empty");
-  }
-  function focusPub(id, instant = false) {
-    if (!document.getElementById(`pub-${id}`)) { pubQuery = ""; pubSearch.value = ""; setPubFilter("all"); }
-    const li = document.getElementById(`pub-${id}`), card = li.querySelector(".story-card");
-    li.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" });
-    card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
-    setTimeout(() => card.classList.remove("flash"), 1800);
-    history.replaceState(null, "", `#pub-${id}`);
-  }
-  renderPubs();
 
   // ---------- citations ----------
-  const TEX = {
-    "ç": "{\\c{c}}", "č": "{\\v{c}}", "ě": "{\\v{e}}", "ř": "{\\v{r}}", "š": "{\\v{s}}", "Š": "{\\v{S}}", "ž": "{\\v{z}}",
-    "á": "{\\'a}", "é": "{\\'e}", "í": "{\\'i}", "ó": "{\\'o}", "ú": "{\\'u}", "è": "{\\`e}", "à": "{\\`a}",
-    "ä": "{\\\"a}", "ö": "{\\\"o}", "ü": "{\\\"u}", "ñ": "{\\~n}", "ł": "{\\l}"
-  };
-  const tex = (str) => str.replace(/[^\x00-\x7F]/g, (c) => TEX[c] || c);
-  const ascii = (str) => str.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l");
-  // Compound surnames that the "last word is the surname" rule would get wrong.
-  const SURNAMES = { "Llorenç Balada Gaggioli": ["Balada Gaggioli", "Llorenç"] };
-  const splitName = (n) => SURNAMES[n] || [n.split(" ").slice(-1)[0], n.split(" ").slice(0, -1).join(" ")];
-  const STOP = new Set(["a", "an", "the", "of", "on", "and", "for", "via", "with", "in"]);
-  function bibtex(p) {
-    const [last] = splitName(p.authors[0]);
-    const year = p.date.slice(0, 4);
-    const word = p.title.split(/\s+/).find((w) => !STOP.has(w.toLowerCase())) || "paper";
-    const key = ascii(last).toLowerCase().replace(/[^a-z]/g, "") + year + ascii(word).toLowerCase().replace(/[^a-z]/g, "");
-    // Brace words with capitals (after the first) so bibliography styles keep their case.
-    const title = p.title.split(" ").map((w, i) => (i && /[A-Z]/.test(w) ? `{${tex(w)}}` : tex(w))).join(" ");
-    const authors = p.authors.map((a) => { const [l, f] = splitName(a); return tex(f ? `${l}, ${f}` : l); }).join(" and ");
-    const arxiv = p.links.arxiv && p.links.arxiv.match(/abs\/(.+)$/);
-    const fields = p.cite
-      ? [["title", title], ["author", authors], ["journal", p.cite.journal], ["volume", p.cite.volume], ["pages", p.cite.number], ["year", year], ["doi", p.cite.doi]]
-      : [["title", title], ["author", authors], ["year", year], ...(arxiv ? [["eprint", arxiv[1]], ["archivePrefix", "arXiv"], ["url", p.links.arxiv]] : [])];
-    const pad = Math.max(...fields.map(([k]) => k.length));
-    return `@${p.cite ? "article" : "misc"}{${key},\n${fields.map(([k, v]) => `  ${k.padEnd(pad)} = {${v}}`).join(",\n")}\n}`;
-  }
   const citeDialog = $("#cite-dialog");
-  let citing = null;
-  async function copyText(text, btn, done) {
-    try { await navigator.clipboard.writeText(text); }
-    catch (e) {
-      const r = document.createRange(); r.selectNodeContents($("#cite-bib"));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy");
+  if (citeDialog) {
+    const TEX = {
+      "ç": "{\\c{c}}", "č": "{\\v{c}}", "ě": "{\\v{e}}", "ř": "{\\v{r}}", "š": "{\\v{s}}", "Š": "{\\v{S}}", "ž": "{\\v{z}}",
+      "á": "{\\'a}", "é": "{\\'e}", "í": "{\\'i}", "ó": "{\\'o}", "ú": "{\\'u}", "è": "{\\`e}", "à": "{\\`a}",
+      "ä": "{\\\"a}", "ö": "{\\\"o}", "ü": "{\\\"u}", "ñ": "{\\~n}", "ł": "{\\l}"
+    };
+    const tex = (str) => str.replace(/[^\x00-\x7F]/g, (c) => TEX[c] || c);
+    const ascii = (str) => str.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l");
+    // Compound surnames that the "last word is the surname" rule would get wrong.
+    const SURNAMES = { "Llorenç Balada Gaggioli": ["Balada Gaggioli", "Llorenç"] };
+    const splitName = (n) => SURNAMES[n] || [n.split(" ").slice(-1)[0], n.split(" ").slice(0, -1).join(" ")];
+    const STOP = new Set(["a", "an", "the", "of", "on", "and", "for", "via", "with", "in"]);
+    function bibtex(p) {
+      const [last] = splitName(p.authors[0]);
+      const year = p.date.slice(0, 4);
+      const word = p.title.split(/\s+/).find((w) => !STOP.has(w.toLowerCase())) || "paper";
+      const key = ascii(last).toLowerCase().replace(/[^a-z]/g, "") + year + ascii(word).toLowerCase().replace(/[^a-z]/g, "");
+      // Brace words with capitals (after the first) so bibliography styles keep their case.
+      const title = p.title.split(" ").map((w, i) => (i && /[A-Z]/.test(w) ? `{${tex(w)}}` : tex(w))).join(" ");
+      const authors = p.authors.map((a) => { const [l, f] = splitName(a); return tex(f ? `${l}, ${f}` : l); }).join(" and ");
+      const arxiv = p.links.arxiv && p.links.arxiv.match(/abs\/(.+)$/);
+      const fields = p.cite
+        ? [["title", title], ["author", authors], ["journal", p.cite.journal], ["volume", p.cite.volume], ["pages", p.cite.number], ["year", year], ["doi", p.cite.doi]]
+        : [["title", title], ["author", authors], ["year", year], ...(arxiv ? [["eprint", arxiv[1]], ["archivePrefix", "arXiv"], ["url", p.links.arxiv]] : [])];
+      const pad = Math.max(...fields.map(([k]) => k.length));
+      return `@${p.cite ? "article" : "misc"}{${key},\n${fields.map(([k, v]) => `  ${k.padEnd(pad)} = {${v}}`).join(",\n")}\n}`;
     }
-    const old = btn.textContent; btn.textContent = done;
-    setTimeout(() => { btn.textContent = old; }, 1600);
+    let citing = null;
+    async function copyText(text, btn, done) {
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const r = document.createRange(); r.selectNodeContents($("#cite-bib"));
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy");
+      }
+      const old = btn.textContent; btn.textContent = done;
+      setTimeout(() => { btn.textContent = old; }, 1600);
+    }
+    openCite = (id) => {
+      citing = pubById[id];
+      if (!citing) return;
+      $("#cite-paper").textContent = citing.title;
+      $("#cite-bib").textContent = bibtex(citing);
+      citeDialog.showModal();
+    };
+    $("#cite-copy").addEventListener("click", (e) => copyText($("#cite-bib").textContent, e.currentTarget, T("cite.copied")));
+    $("#cite-link").addEventListener("click", (e) => copyText(`${location.origin}/papers/${I18N.lang === "en" ? "" : `?lang=${I18N.lang}`}#pub-${citing.id}`, e.currentTarget, T("cite.linkCopied")));
+    citeDialog.addEventListener("click", (e) => { if (e.target === citeDialog) citeDialog.close(); });
   }
-  function openCite(id) {
-    citing = pubById[id];
-    $("#cite-paper").textContent = citing.title;
-    $("#cite-bib").textContent = bibtex(citing);
-    citeDialog.showModal();
-  }
-  $("#cite-copy").addEventListener("click", (e) => copyText($("#cite-bib").textContent, e.currentTarget, T("cite.copied")));
-  $("#cite-link").addEventListener("click", (e) => copyText(`${location.origin}${location.pathname}${I18N.lang === "en" ? "" : `?lang=${I18N.lang}`}#pub-${citing.id}`, e.currentTarget, T("cite.linkCopied")));
-  citeDialog.addEventListener("click", (e) => { if (e.target === citeDialog) citeDialog.close(); });
 
   // ---------- papers in plain words ----------
   // The story reader behind each card. Text lives in data.js (`plain` on each publication).
-  const storyPubs = S.publications.filter((p) => p.plain);
-
   const storyDialog = $("#story-dialog");
-  let storyIdx = 0;
-  function openStory(id) {
-    const p = pubById[id];
-    if (!p || !p.plain) { focusPub(id); return; }
-    storyIdx = storyPubs.indexOf(p);
-    renderStory();
-    if (!storyDialog.open) storyDialog.showModal();
-    history.replaceState(null, "", `#story-${id}`);
-  }
-  function renderStory() {
-    const p = storyPubs[storyIdx];
-    const go = (fn) => () => { storyDialog.close(); fn(); };
-    $("#story-art").innerHTML = art(p);
-    $("#story-count").textContent = T("story.count", { i: storyIdx + 1, n: storyPubs.length });
-    $("#story-body").replaceChildren(
-      h("p", { class: "kicker" }, T("story.kicker")),
-      h("h2", { id: "story-title" }, p.title),
-      h("p", { class: "authors" }, authorLine(p)),
-      h("p", { class: "venue" }, `${tr(p.venue)} · ${fmtMonth(p.date)}`),
-      h("div", { class: "tagrow" }, tagsFor(p)),
-      h("p", { class: "story-lead" }, tr(p.plain.hook)),
-      ...tr(p.plain.text).map((t) => h("p", {}, t)),
-      h("div", { class: "links" },
-        ...linkButtons(p),
-        onMap(p) ? h("button", { class: "link-btn", type: "button", onclick: go(() => { select({ paper: p.id }); $("#research").scrollIntoView(); }) }, icon(ICONS.target), T("pubs.onMap")) : null,
-        h("button", { class: "link-btn", type: "button", onclick: () => openCite(p.id) }, icon(ICONS.quote), T("pubs.cite"))),
-      h("details", { class: "story-abstract" }, h("summary", {}, T("story.abstract")), h("p", { lang: "en" }, p.abstract)));
-    $(".story-scroll").scrollTop = 0;
-  }
-  function stepStory(d) {
-    storyIdx = (storyIdx + d + storyPubs.length) % storyPubs.length;
-    renderStory();
-    history.replaceState(null, "", `#story-${storyPubs[storyIdx].id}`);
-  }
-  $("#story-prev").append(icon(ICONS.left));
-  $("#story-next").append(icon(ICONS.right));
-  $("#story-prev").addEventListener("click", () => stepStory(-1));
-  $("#story-next").addEventListener("click", () => stepStory(1));
-  storyDialog.addEventListener("keydown", (e) => {
-    if (citeDialog.open || e.target.closest("summary, a, input")) return;
-    if (e.key === "ArrowLeft") { e.preventDefault(); stepStory(-1); }
-    if (e.key === "ArrowRight") { e.preventDefault(); stepStory(1); }
-  });
-  storyDialog.addEventListener("click", (e) => { if (e.target === storyDialog) storyDialog.close(); });
-  storyDialog.addEventListener("close", () => {
-    if (location.hash.startsWith("#story-")) history.replaceState(null, "", location.pathname + location.search);
-  });
-
-  // ---------- co-authors ----------
-  // Built from the author lists. People are placed clockwise in the order I first wrote with them.
-  const PC = [400, 300], PR = 226, ME_R = 46;
-  const people = new Map();
-  [...S.publications].reverse().forEach((p) => p.authors.forEach((a) => {
-    if (byMe(a)) return;
-    if (!people.has(a)) people.set(a, { name: a, papers: [] });
-    people.get(a).papers.unshift(p.id); // newest first
-  }));
-  const crew = [...people.values()];
-  crew.forEach((q, i) => {
-    q.angle = -Math.PI / 2 + (i * 2 * Math.PI) / crew.length;
-    q.x = PC[0] + PR * Math.cos(q.angle);
-    q.y = PC[1] + PR * Math.sin(q.angle);
-    q.r = Math.min(32, 13 + 5 * (q.papers.length - 1));
-    const w = q.name.split(" ");
-    q.initials = (w[0][0] + w[w.length - 1][0]).toUpperCase();
-  });
-  const pairs = new Map(); // "a|b" -> shared paper ids
-  S.publications.forEach((p) => {
-    const others = p.authors.filter((a) => !byMe(a));
-    others.forEach((a, i) => others.slice(i + 1).forEach((b) => {
-      const key = [a, b].sort().join("|");
-      if (!pairs.has(key)) pairs.set(key, []);
-      pairs.get(key).push(p.id);
-    }));
-  });
-
-  const graph = $("#people-graph");
-  const pplNodes = []; // {node, names:Set}
-  const regP = (node, names) => { pplNodes.push({ node, names: new Set(names) }); return node; };
-  const gChords = s("g"), gSpokes = s("g"), gPeople = s("g"), gLabels = s("g");
-  for (const [key, ids] of pairs) {
-    const [a, b] = key.split("|").map((n) => people.get(n));
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    const cx = PC[0] + (mx - PC[0]) * 0.35, cy = PC[1] + (my - PC[1]) * 0.35;
-    gChords.append(regP(s("path", { class: "pp-chord", d: `M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`, "stroke-width": 1 + (ids.length - 1) }), [a.name, b.name]));
-  }
-  crew.forEach((q) => {
-    const ux = Math.cos(q.angle), uy = Math.sin(q.angle), n = q.papers.length;
-    gSpokes.append(regP(s("line", {
-      class: "pp-spoke", x1: PC[0] + ux * ME_R, y1: PC[1] + uy * ME_R, x2: q.x - ux * q.r, y2: q.y - uy * q.r, "stroke-width": 1.4 + 1.8 * (n - 1)
-    }), [q.name]));
-    const g = regP(s("g", { class: "pp-node", tabindex: 0, role: "button", "data-name": q.name, "aria-label": `${q.name}: ${n === 1 ? T("people.one") : T("people.count", { n })}` },
-      s("circle", { cx: q.x, cy: q.y, r: q.r }),
-      s("text", { class: "pp-initials", x: q.x, y: q.y }, q.initials)), [q.name]);
-    g.addEventListener("mouseenter", () => previewP(q.name));
-    g.addEventListener("mouseleave", restoreP);
-    g.addEventListener("click", (e) => { e.stopPropagation(); selectP(q.name); });
-    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectP(q.name); } });
-    gPeople.append(g);
-    const lr = PR + q.r + 10, lx = PC[0] + lr * ux, ly = PC[1] + lr * uy;
-    const anchor = ux > 0.08 ? "start" : ux < -0.08 ? "end" : "middle";
-    const dy = Math.abs(ux) <= 0.08 ? (uy < 0 ? -4 : 14) : Math.abs(ux) < 0.5 ? (uy < 0 ? -2 : 10) : 5;
-    gLabels.append(regP(s("text", { class: "pp-label", x: lx, y: ly + dy, "text-anchor": anchor }, q.name), [q.name]));
-  });
-  const meClip = s("clipPath", { id: "pp-me-clip" }, s("circle", { cx: PC[0], cy: PC[1], r: ME_R - 3 }));
-  const meNode = s("g", { class: "pp-me" },
-    s("circle", { cx: PC[0], cy: PC[1], r: ME_R }),
-    s("image", { href: P.photo, x: PC[0] - ME_R, y: PC[1] - ME_R, width: ME_R * 2, height: ME_R * 2, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#pp-me-clip)" }));
-  graph.append(s("defs", {}, meClip), gChords, gSpokes, gPeople, gLabels, meNode);
-  // Phones hide the names (the list beside the graph has them), so crop the empty margin around the ring.
-  const narrow = window.matchMedia("(max-width: 560px)");
-  const fitGraph = () => graph.setAttribute("viewBox", narrow.matches ? "136 36 528 528" : "0 0 800 600");
-  narrow.addEventListener("change", fitGraph);
-  fitGraph();
-
-  let pSelected = null;
-  function highlightP(name) {
-    graph.classList.toggle("dimmed", !!name);
-    pplNodes.forEach(({ node, names }) => {
-      node.classList.remove("near");
-      node.classList.toggle("lit", !!name && names.has(name));
-      node.classList.toggle("active", !!name && node.dataset && node.dataset.name === name);
-    });
-    // Light the co-authors who share a paper with the selected person too.
-    if (name) for (const [key] of pairs) {
-      const [a, b] = key.split("|");
-      if (a !== name && b !== name) continue;
-      const other = a === name ? b : a;
-      pplNodes.forEach(({ node, names }) => { if (names.size === 1 && names.has(other) && !node.classList.contains("pp-spoke")) node.classList.add("lit", "near"); });
+  if (storyDialog) {
+    const storyPubs = S.publications.filter((p) => p.plain);
+    let storyIdx = 0;
+    openStory = (id) => {
+      const p = pubById[id];
+      if (!p || !p.plain) { focusPub(id); return; }
+      storyIdx = storyPubs.indexOf(p);
+      renderStory();
+      if (!storyDialog.open) storyDialog.showModal();
+      history.replaceState(null, "", `#story-${id}`);
+    };
+    function renderStory() {
+      const p = storyPubs[storyIdx];
+      const go = (fn) => () => { storyDialog.close(); fn(); };
+      $("#story-art").innerHTML = art(p);
+      $("#story-count").textContent = T("story.count", { i: storyIdx + 1, n: storyPubs.length });
+      $("#story-body").replaceChildren(
+        h("p", { class: "kicker" }, T("story.kicker")),
+        h("h2", { id: "story-title" }, p.title),
+        h("p", { class: "authors" }, authorLine(p)),
+        h("p", { class: "venue" }, `${tr(p.venue)} · ${fmtMonth(p.date)}`),
+        h("div", { class: "tagrow" }, tagsFor(p)),
+        h("p", { class: "story-lead" }, tr(p.plain.hook)),
+        ...tr(p.plain.text).map((t) => h("p", {}, t)),
+        h("div", { class: "links" },
+          ...linkButtons(p),
+          onMap(p) ? h("button", { class: "link-btn", type: "button", onclick: go(() => {
+            if ($("#map")) {
+              selectVenn({ paper: p.id });
+              if (window.QuestionMap) window.QuestionMap.selectPaper(p.id, false);
+              $("#research").scrollIntoView({ behavior: "smooth" });
+            } else {
+              location.href = pageUrl("/research/", `#map-${p.id}`);
+            }
+          }) }, icon(ICONS.target), T("pubs.onMap")) : null,
+          citeDialog ? h("button", { class: "link-btn", type: "button", onclick: () => openCite(p.id) }, icon(ICONS.quote), T("pubs.cite")) : null),
+        h("details", { class: "story-abstract" }, h("summary", {}, T("story.abstract")), h("p", { lang: "en" }, p.abstract)));
+      $(".story-scroll").scrollTop = 0;
     }
+    function stepStory(d) {
+      storyIdx = (storyIdx + d + storyPubs.length) % storyPubs.length;
+      renderStory();
+      history.replaceState(null, "", `#story-${storyPubs[storyIdx].id}`);
+    }
+    $("#story-prev").append(icon(ICONS.left));
+    $("#story-next").append(icon(ICONS.right));
+    $("#story-prev").addEventListener("click", () => stepStory(-1));
+    $("#story-next").addEventListener("click", () => stepStory(1));
+    storyDialog.addEventListener("keydown", (e) => {
+      if ((citeDialog && citeDialog.open) || e.target.closest("summary, a, input")) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); stepStory(-1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); stepStory(1); }
+    });
+    storyDialog.addEventListener("click", (e) => { if (e.target === storyDialog) storyDialog.close(); });
+    storyDialog.addEventListener("close", () => {
+      if (location.hash.startsWith("#story-")) history.replaceState(null, "", location.pathname + location.search);
+    });
   }
-  const pPanel = $("#people-panel");
-  const paperRow = (id) => {
-    const p = pubById[id];
-    return h("li", {}, h("button", { type: "button", onclick: () => openStory(id) },
-      h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
-      h("span", {}, p.title)));
-  };
-  function pPanelDefault() {
-    const sorted = [...crew].sort((a, b) => b.papers.length - a.papers.length || a.name.localeCompare(b.name));
-    const joint = S.publications.filter((p) => p.authors.length > 1).length;
-    pPanel.replaceChildren(
-      h("p", { class: "people-summary" }, T("people.summary", { p: crew.length, n: joint })),
-      h("p", { class: "panel-hint" }, icon(ICONS.cursor), T("people.hint")),
-      h("ul", { class: "people-chips" }, ...sorted.map((q) =>
-        h("li", {}, h("button", { class: "chip", type: "button", onclick: () => selectP(q.name), onmouseenter: () => highlightP(q.name), onmouseleave: () => highlightP(pSelected) },
-          q.name, h("span", { class: "n" }, String(q.papers.length)))))));
+
+  // ---------- co-authors (People page) ----------
+  const graph = $("#people-graph");
+  if (graph) {
+    // Built from the author lists. People are placed clockwise in the order I first wrote with them.
+    const PC = [400, 300], PR = 226, ME_R = 46;
+    const people = new Map();
+    [...S.publications].reverse().forEach((p) => p.authors.forEach((a) => {
+      if (byMe(a)) return;
+      if (!people.has(a)) people.set(a, { name: a, papers: [] });
+      people.get(a).papers.unshift(p.id); // newest first
+    }));
+    const crew = [...people.values()];
+    crew.forEach((q, i) => {
+      q.angle = -Math.PI / 2 + (i * 2 * Math.PI) / crew.length;
+      q.x = PC[0] + PR * Math.cos(q.angle);
+      q.y = PC[1] + PR * Math.sin(q.angle);
+      q.r = Math.min(32, 13 + 5 * (q.papers.length - 1));
+      const w = q.name.split(" ");
+      q.initials = (w[0][0] + w[w.length - 1][0]).toUpperCase();
+    });
+    const pairs = new Map(); // "a|b" -> shared paper ids
+    S.publications.forEach((p) => {
+      const others = p.authors.filter((a) => !byMe(a));
+      others.forEach((a, i) => others.slice(i + 1).forEach((b) => {
+        const key = [a, b].sort().join("|");
+        if (!pairs.has(key)) pairs.set(key, []);
+        pairs.get(key).push(p.id);
+      }));
+    });
+
+    const pplNodes = []; // {node, names:Set}
+    const regP = (node, names) => { pplNodes.push({ node, names: new Set(names) }); return node; };
+    const gChords = s("g"), gSpokes = s("g"), gPeople = s("g"), gLabels = s("g");
+    for (const [key, ids] of pairs) {
+      const [a, b] = key.split("|").map((n) => people.get(n));
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const cx = PC[0] + (mx - PC[0]) * 0.35, cy = PC[1] + (my - PC[1]) * 0.35;
+      gChords.append(regP(s("path", { class: "pp-chord", d: `M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`, "stroke-width": 1 + (ids.length - 1) }), [a.name, b.name]));
+    }
+    crew.forEach((q) => {
+      const ux = Math.cos(q.angle), uy = Math.sin(q.angle), n = q.papers.length;
+      gSpokes.append(regP(s("line", {
+        class: "pp-spoke", x1: PC[0] + ux * ME_R, y1: PC[1] + uy * ME_R, x2: q.x - ux * q.r, y2: q.y - uy * q.r, "stroke-width": 1.4 + 1.8 * (n - 1)
+      }), [q.name]));
+      const g = regP(s("g", { class: "pp-node", tabindex: 0, role: "button", "data-name": q.name, "aria-label": `${q.name}: ${n === 1 ? T("people.one") : T("people.count", { n })}` },
+        s("circle", { cx: q.x, cy: q.y, r: q.r }),
+        s("text", { class: "pp-initials", x: q.x, y: q.y }, q.initials)), [q.name]);
+      g.addEventListener("mouseenter", () => previewP(q.name));
+      g.addEventListener("mouseleave", restoreP);
+      g.addEventListener("click", (e) => { e.stopPropagation(); selectP(q.name); });
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectP(q.name); } });
+      gPeople.append(g);
+      const lr = PR + q.r + 10, lx = PC[0] + lr * ux, ly = PC[1] + lr * uy;
+      const anchor = ux > 0.08 ? "start" : ux < -0.08 ? "end" : "middle";
+      const dy = Math.abs(ux) <= 0.08 ? (uy < 0 ? -4 : 14) : Math.abs(ux) < 0.5 ? (uy < 0 ? -2 : 10) : 5;
+      gLabels.append(regP(s("text", { class: "pp-label", x: lx, y: ly + dy, "text-anchor": anchor }, q.name), [q.name]));
+    });
+    const meClip = s("clipPath", { id: "pp-me-clip" }, s("circle", { cx: PC[0], cy: PC[1], r: ME_R - 3 }));
+    const meNode = s("g", { class: "pp-me" },
+      s("circle", { cx: PC[0], cy: PC[1], r: ME_R }),
+      s("image", { href: asset(P.photo), x: PC[0] - ME_R, y: PC[1] - ME_R, width: ME_R * 2, height: ME_R * 2, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#pp-me-clip)" }));
+    graph.append(s("defs", {}, meClip), gChords, gSpokes, gPeople, gLabels, meNode);
+    // Phones hide the names (the list beside the graph has them), so crop the empty margin around the ring.
+    const narrow = window.matchMedia("(max-width: 560px)");
+    const fitGraph = () => graph.setAttribute("viewBox", narrow.matches ? "136 36 528 528" : "0 0 800 600");
+    narrow.addEventListener("change", fitGraph);
+    fitGraph();
+
+    let pSelected = null;
+    function highlightP(name) {
+      graph.classList.toggle("dimmed", !!name);
+      pplNodes.forEach(({ node, names }) => {
+        node.classList.remove("near");
+        node.classList.toggle("lit", !!name && names.has(name));
+        node.classList.toggle("active", !!name && node.dataset && node.dataset.name === name);
+      });
+      // Light the co-authors who share a paper with the selected person too.
+      if (name) for (const [key] of pairs) {
+        const [a, b] = key.split("|");
+        if (a !== name && b !== name) continue;
+        const other = a === name ? b : a;
+        pplNodes.forEach(({ node, names }) => { if (names.size === 1 && names.has(other) && !node.classList.contains("pp-spoke")) node.classList.add("lit", "near"); });
+      }
+    }
+    const pPanel = $("#people-panel");
+    const paperRow = (id) => {
+      const p = pubById[id];
+      return h("li", {}, h("button", { type: "button", onclick: () => openStory(id) },
+        h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
+        h("span", {}, p.title)));
+    };
+    function pPanelDefault() {
+      const sorted = [...crew].sort((a, b) => b.papers.length - a.papers.length || a.name.localeCompare(b.name));
+      const joint = S.publications.filter((p) => p.authors.length > 1).length;
+      pPanel.replaceChildren(
+        h("p", { class: "people-summary" }, T("people.summary", { p: crew.length, n: joint })),
+        h("p", { class: "panel-hint" }, icon(ICONS.cursor), T("people.hint")),
+        h("ul", { class: "people-chips" }, ...sorted.map((q) =>
+          h("li", {}, h("button", { class: "chip", type: "button", onclick: () => selectP(q.name), onmouseenter: () => highlightP(q.name), onmouseleave: () => highlightP(pSelected) },
+            q.name, h("span", { class: "n" }, String(q.papers.length)))))));
+    }
+    function pPanelPerson(name) {
+      const q = people.get(name), n = q.papers.length;
+      pPanel.replaceChildren(
+        h("button", { class: "panel-back", type: "button", onclick: () => selectP(null) }, T("people.back")),
+        h("div", { class: "panel-paper" },
+          h("p", { class: "kicker" }, T("people.kicker")),
+          h("h3", {}, name),
+          h("p", { class: "venue", style: "margin-top:6px" }, n === 1 ? T("people.one") : T("people.count", { n }))),
+        h("ul", { class: "people-papers" }, ...q.papers.map(paperRow)),
+        h("div", { class: "links" },
+          h("a", { class: "link-btn", href: pageUrl("/papers/", "", { q: name }), onclick: (e) => { if ($("#publications")) { e.preventDefault(); setPubFilter("all"); setPubQuery(name); $("#publications").scrollIntoView(); } } }, icon(ICONS.arrow), T("people.inList"))));
+    }
+    function renderP(name) { name ? pPanelPerson(name) : pPanelDefault(); }
+    function previewP(name) { highlightP(name); renderP(name); }
+    function restoreP() { highlightP(pSelected); renderP(pSelected); }
+    function selectP(name) { pSelected = name; restoreP(); }
+    graph.addEventListener("click", (e) => { if (!e.target.closest(".pp-node")) selectP(null); });
+    pPanelDefault();
   }
-  function pPanelPerson(name) {
-    const q = people.get(name), n = q.papers.length;
-    pPanel.replaceChildren(
-      h("button", { class: "panel-back", type: "button", onclick: () => selectP(null) }, T("people.back")),
-      h("div", { class: "panel-paper" },
-        h("p", { class: "kicker" }, T("people.kicker")),
-        h("h3", {}, name),
-        h("p", { class: "venue", style: "margin-top:6px" }, n === 1 ? T("people.one") : T("people.count", { n }))),
-      h("ul", { class: "people-papers" }, ...q.papers.map(paperRow)),
-      h("div", { class: "links" },
-        h("button", { class: "link-btn", type: "button", onclick: () => { setPubFilter("all"); setPubQuery(name); $("#publications").scrollIntoView(); } }, icon(ICONS.arrow), T("people.inList"))));
+
+  // ---------- projects (Research page) ----------
+  const projectsList = $("#projects-list");
+  if (projectsList) {
+    (S.projects || []).forEach((pr) => {
+      const logo = h("div", { class: "project-logo", "aria-hidden": "true" }, h("span", { class: "project-logo-text" }, pr.name));
+      const stat = h("p", { class: "project-stat", hidden: true });
+      projectsList.append(h("article", { class: "project card", id: `project-${pr.id}` },
+        h("div", { class: "project-glow", "aria-hidden": "true" }),
+        h("a", { class: "project-visual", href: pr.url, target: "_blank", rel: "noopener", tabindex: "-1", "aria-hidden": "true" }, logo),
+        h("div", { class: "project-body" },
+          h("p", { class: "kicker" }, tr(pr.kicker)),
+          h("h2", { class: "section-title" }, h("a", { href: pr.url, target: "_blank", rel: "noopener" }, `${pr.name}: ${tr(pr.title)}`)),
+          h("p", { class: "lead" }, tr(pr.blurb)),
+          stat,
+          h("div", { class: "project-links" },
+            h("a", { class: "btn", href: pr.url, target: "_blank", rel: "noopener" }, tr(pr.cta), icon(ICONS.arrow)),
+            ...(pr.links || []).map((l) => h("a", { class: "chip", href: l.href, target: "_blank", rel: "noopener" }, tr(l.label)))))));
+
+      // The logo is inlined (not an <img>) so its letters follow this site's light/dark theme.
+      if (pr.logo) fetch(asset(pr.logo)).then((r) => (r.ok ? r.text() : Promise.reject())).then((svg) => {
+        logo.innerHTML = svg.replace(/<title[^>]*>.*?<\/title>/s, "").replace(/\saria-labelledby="[^"]*"/, "");
+      }).catch(() => {});
+      // Optional live number, read from the project's own homepage (same site, so no CORS issue).
+      if (pr.stat) fetch(pr.url).then((r) => (r.ok ? r.text() : Promise.reject())).then((html) => {
+        const text = new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ");
+        const m = text.match(new RegExp(pr.stat.pattern));
+        if (!m) return;
+        const n = Number(m[1].replace(/[^\d]/g, ""));
+        if (!n) return;
+        stat.hidden = false;
+        stat.append(h("strong", {}, n.toLocaleString(I18N.locale)), " ", tr(pr.stat.label), h("span", { class: "project-live" }, T("projects.stat")));
+      }).catch(() => {});
+    });
   }
-  function renderP(name) { name ? pPanelPerson(name) : pPanelDefault(); }
-  function previewP(name) { highlightP(name); renderP(name); }
-  function restoreP() { highlightP(pSelected); renderP(pSelected); }
-  function selectP(name) { pSelected = name; restoreP(); }
-  graph.addEventListener("click", (e) => { if (!e.target.closest(".pp-node")) selectP(null); });
-  pPanelDefault();
 
-  // ---------- projects ----------
-  (S.projects || []).forEach((pr) => {
-    const logo = h("div", { class: "project-logo", "aria-hidden": "true" }, h("span", { class: "project-logo-text" }, pr.name));
-    const stat = h("p", { class: "project-stat", hidden: true });
-    $("#projects-list").append(h("article", { class: "project card", id: `project-${pr.id}` },
-      h("div", { class: "project-glow", "aria-hidden": "true" }),
-      h("a", { class: "project-visual", href: pr.url, target: "_blank", rel: "noopener", tabindex: "-1", "aria-hidden": "true" }, logo),
-      h("div", { class: "project-body" },
-        h("p", { class: "kicker" }, tr(pr.kicker)),
-        h("h2", { class: "section-title" }, h("a", { href: pr.url, target: "_blank", rel: "noopener" }, `${pr.name}: ${tr(pr.title)}`)),
-        h("p", { class: "lead" }, tr(pr.blurb)),
-        stat,
-        h("div", { class: "project-links" },
-          h("a", { class: "btn", href: pr.url, target: "_blank", rel: "noopener" }, tr(pr.cta), icon(ICONS.arrow)),
-          ...(pr.links || []).map((l) => h("a", { class: "chip", href: l.href, target: "_blank", rel: "noopener" }, tr(l.label)))))));
-
-    // The logo is inlined (not an <img>) so its letters follow this site's light/dark theme.
-    if (pr.logo) fetch(pr.logo).then((r) => (r.ok ? r.text() : Promise.reject())).then((svg) => {
-      logo.innerHTML = svg.replace(/<title[^>]*>.*?<\/title>/s, "").replace(/\saria-labelledby="[^"]*"/, "");
-    }).catch(() => {});
-    // Optional live number, read from the project's own homepage (same site, so no CORS issue).
-    if (pr.stat) fetch(pr.url).then((r) => (r.ok ? r.text() : Promise.reject())).then((html) => {
-      const text = new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ");
-      const m = text.match(new RegExp(pr.stat.pattern));
-      if (!m) return;
-      const n = Number(m[1].replace(/[^\d]/g, ""));
-      if (!n) return;
-      stat.hidden = false;
-      stat.append(h("strong", {}, n.toLocaleString(I18N.locale)), " ", tr(pr.stat.label), h("span", { class: "project-live" }, T("projects.stat")));
-    }).catch(() => {});
-  });
-
-  // ---------- activities ----------
-  const KIND_COLOR = { conference: "var(--blue)", workshop: "var(--green)", school: "var(--yellow)", visit: "#c77d9b", course: "var(--ink-faint)" };
-  const actFilters = [
-    { key: "all", label: T("acts.all"), test: () => true },
-    { key: "upcoming", label: T("acts.upcoming"), test: (a) => isUpcoming(a.date) },
-    { key: "talk", label: T("acts.talks"), test: (a) => a.role === "talk" },
-    { key: "poster", label: T("acts.posters"), test: (a) => a.role === "poster" },
-    ...Object.keys(KIND_COLOR).map((k) => ({ key: k, label: T(`kinds.${k}`), test: (a) => a.kind === k }))
-  ].filter((f) => S.activities.some(f.test));
-  let actFilter = "all";
+  // ---------- activities (Activities page) ----------
   const actBar = $("#act-filters");
-  actBar.append(...actFilters.map((f) =>
-    h("button", { class: "chip", type: "button", "data-key": f.key, "aria-pressed": String(f.key === actFilter), onclick: () => { actFilter = f.key; actBar.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.key === f.key))); renderActs(); } },
-      f.label, h("span", { class: "n" }, String(S.activities.filter(f.test).length)))
-  ));
-  function renderActs() {
-    const f = actFilters.find((x) => x.key === actFilter);
-    const items = S.activities.filter(f.test).sort((a, b) => ymKey(b.date) - ymKey(a.date));
-    const years = [...new Set(items.map((a) => parseYM(a.date).y))];
-    $("#acts").replaceChildren(...years.map((y) =>
-      h("div", { class: "act-year" },
-        h("h3", {}, String(y)),
-        h("ul", { class: "act-list" }, ...items.filter((a) => parseYM(a.date).y === y).map((a) => {
-          const upcoming = isUpcoming(a.date);
-          return h("li", { class: `act${upcoming ? " is-upcoming" : ""}` },
-            h("span", { class: "act-month" }, MONTHS[parseYM(a.date).m - 1]),
-            h("div", {},
-              h("div", { class: "act-title" }, a.title),
-              h("div", { class: "act-place" }, h("span", { class: "kind-dot", style: `background:${KIND_COLOR[a.kind]}` }), `${T(`kind.${a.kind}`)} · ${tr(a.place)}`)),
-            h("div", { class: "act-tags" },
-              upcoming ? h("span", { class: "tag upcoming" }, T("tag.upcoming")) : null,
-              a.role ? h("span", { class: `tag ${a.role}` }, T(`tag.${a.role}`)) : null));
-        })))
+  if (actBar && $("#acts")) {
+    const KIND_COLOR = { conference: "var(--blue)", workshop: "var(--green)", school: "var(--yellow)", visit: "#c77d9b", course: "var(--ink-faint)" };
+    const actFilters = [
+      { key: "all", label: T("acts.all"), test: () => true },
+      { key: "upcoming", label: T("acts.upcoming"), test: (a) => isUpcoming(a.date) },
+      { key: "talk", label: T("acts.talks"), test: (a) => a.role === "talk" },
+      { key: "poster", label: T("acts.posters"), test: (a) => a.role === "poster" },
+      ...Object.keys(KIND_COLOR).map((k) => ({ key: k, label: T(`kinds.${k}`), test: (a) => a.kind === k }))
+    ].filter((f) => S.activities.some(f.test));
+    let actFilter = "all";
+    actBar.append(...actFilters.map((f) =>
+      h("button", { class: "chip", type: "button", "data-key": f.key, "aria-pressed": String(f.key === actFilter), onclick: () => { actFilter = f.key; actBar.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.key === f.key))); renderActs(); } },
+        f.label, h("span", { class: "n" }, String(S.activities.filter(f.test).length)))
+    ));
+    function renderActs() {
+      const f = actFilters.find((x) => x.key === actFilter);
+      const items = S.activities.filter(f.test).sort((a, b) => ymKey(b.date) - ymKey(a.date));
+      const years = [...new Set(items.map((a) => parseYM(a.date).y))];
+      $("#acts").replaceChildren(...years.map((y) =>
+        h("div", { class: "act-year" },
+          h("h3", {}, String(y)),
+          h("ul", { class: "act-list" }, ...items.filter((a) => parseYM(a.date).y === y).map((a) => {
+            const upcoming = isUpcoming(a.date);
+            return h("li", { class: `act${upcoming ? " is-upcoming" : ""}` },
+              h("span", { class: "act-month" }, MONTHS[parseYM(a.date).m - 1]),
+              h("div", {},
+                h("div", { class: "act-title" }, a.title),
+                h("div", { class: "act-place" }, h("span", { class: "kind-dot", style: `background:${KIND_COLOR[a.kind]}` }), `${T(`kind.${a.kind}`)} · ${tr(a.place)}`)),
+              h("div", { class: "act-tags" },
+                upcoming ? h("span", { class: "tag upcoming" }, T("tag.upcoming")) : null,
+                a.role ? h("span", { class: `tag ${a.role}` }, T(`tag.${a.role}`)) : null));
+          })))
+      ));
+    }
+    renderActs();
+  }
+
+  // Deep links: /papers/#pub-UGS, /papers/#story-UGS, and /research/#map-UGS.
+  const deep = location.hash.match(/^#(pub|story|map)-(.+)$/);
+  if (deep && pubById[deep[2]]) {
+    setTimeout(() => {
+      if (deep[1] === "story" && storyDialog) openStory(deep[2]);
+      else if (deep[1] === "pub" && pubList) focusPub(deep[2], true);
+      else if (deep[1] === "map" && map) {
+        selectVenn({ paper: deep[2] });
+        if (window.QuestionMap) window.QuestionMap.selectPaper(deep[2], false);
+      }
+    }, 220);
+  }
+
+  // ---------- CV (CV page) ----------
+  if ($("#timeline")) {
+    if ($("#cv-link")) $("#cv-link").href = asset(P.links.cv);
+    if (P.cvUpdated && $("#cv-updated")) $("#cv-updated").textContent = T("cv.updated", { date: fmtMonth(P.cvUpdated) });
+    $("#timeline").append(...S.cv.map((e) =>
+      h("li", { class: `tl ${e.kind}${e.end ? "" : " current"}` },
+        h("div", { class: "tl-date" }, `${fmtMonth(e.start)} – ${e.end ? fmtMonth(e.end) : T("cv.present")}`),
+        h("div", {},
+          h("h3", {}, tr(e.title), h("span", { class: `tag tl-kind ${e.kind}` }, T(`cv.${e.kind}`))),
+          h("p", {},
+            h("a", { href: e.orgUrl, target: "_blank", rel: "noopener" }, tr(e.org)),
+            e.group ? [" · ", h("a", { href: e.groupUrl, target: "_blank", rel: "noopener" }, tr(e.group))] : null)))
     ));
   }
-  renderActs();
 
-  // Shared links like /#pub-UGS open with that paper highlighted.
-  // ...and /#story-UGS opens its plain-words story.
-  const deep = location.hash.match(/^#(pub|story)-(.+)$/);
-  if (deep && pubById[deep[2]]) setTimeout(() => (deep[1] === "story" ? openStory(deep[2]) : focusPub(deep[2], true)), 300);
-
-  // ---------- CV ----------
-  $("#cv-link").href = P.links.cv;
-  if (P.cvUpdated) $("#cv-updated").textContent = T("cv.updated", { date: fmtMonth(P.cvUpdated) });
-  $("#timeline").append(...S.cv.map((e) =>
-    h("li", { class: `tl ${e.kind}${e.end ? "" : " current"}` },
-      h("div", { class: "tl-date" }, `${fmtMonth(e.start)} – ${e.end ? fmtMonth(e.end) : T("cv.present")}`),
-      h("div", {},
-        h("h3", {}, tr(e.title), h("span", { class: `tag tl-kind ${e.kind}` }, T(`cv.${e.kind}`))),
-        h("p", {},
-          h("a", { href: e.orgUrl, target: "_blank", rel: "noopener" }, tr(e.org)),
-          e.group ? [" · ", h("a", { href: e.groupUrl, target: "_blank", rel: "noopener" }, tr(e.group))] : null)))
-  ));
-
-  // ---------- footer ----------
+  // ---------- footer (all pages) ----------
   const mail = $("#footer-email");
-  mail.href = `mailto:${P.email}`;
-  mail.textContent = P.email;
-  $("#address").append(...tr(P.address).flatMap((l, i) => (i ? [h("br"), l] : [l])));
-  $("#year").textContent = String(now.getFullYear());
-  const star = (cx, cy, r) => {
-    let d = "";
-    for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.4 : r;
-      d += `${i ? "L" : "M"}${(cx + rr * Math.cos(a)).toFixed(2)} ${(cy + rr * Math.sin(a)).toFixed(2)}`;
+  if (mail) {
+    mail.href = `mailto:${P.email}`;
+    mail.textContent = P.email;
+  }
+  if ($("#address")) $("#address").append(...tr(P.address).flatMap((l, i) => (i ? [h("br"), l] : [l])));
+  if ($("#year")) $("#year").textContent = String(now.getFullYear());
+  if ($("#eu-stars")) {
+    const star = (cx, cy, r) => {
+      let d = "";
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.4 : r;
+        d += `${i ? "L" : "M"}${(cx + rr * Math.cos(a)).toFixed(2)} ${(cy + rr * Math.sin(a)).toFixed(2)}`;
+      }
+      return s("path", { d: d + "Z" });
+    };
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      $("#eu-stars").append(star(30 + 12 * Math.sin(a), 20 - 12 * Math.cos(a), 2.2));
     }
-    return s("path", { d: d + "Z" });
-  };
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    $("#eu-stars").append(star(30 + 12 * Math.sin(a), 20 - 12 * Math.cos(a), 2.2));
   }
 
   // ---------- language switch ----------
@@ -721,53 +960,83 @@
     a.addEventListener("click", (e) => { e.preventDefault(); I18N.set(a.dataset.lang); });
   });
 
+  // Keep ?lang= propagated across page links when present in URL, and mark the current page active.
+  document.querySelectorAll(".topbar a[data-page]").forEach((a) => {
+    const isCurrent = a.dataset.page === currentPage;
+    if (a.closest(".nav-links")) {
+      a.classList.toggle("active", isCurrent);
+      if (isCurrent) a.setAttribute("aria-current", "page");
+    }
+    if (urlLang && a.getAttribute("href").startsWith("/")) {
+      a.setAttribute("href", pageUrl(a.getAttribute("href")));
+    }
+  });
+
   // ---------- chrome: nav, theme, reveal ----------
   const topbar = $(".topbar");
   const toTop = $("#to-top");
-  toTop.append(icon(ICONS.up));
+  if (toTop) toTop.append(icon(ICONS.up));
   const onScroll = () => {
-    topbar.classList.toggle("scrolled", window.scrollY > 8);
-    toTop.classList.toggle("show", window.scrollY > 900);
+    if (topbar) topbar.classList.toggle("scrolled", window.scrollY > 8);
+    if (toTop) toTop.classList.toggle("show", window.scrollY > 600);
   };
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
   const menuBtn = $(".menu-toggle"), links = $("#nav-links");
-  menuBtn.addEventListener("click", () => {
-    const open = menuBtn.getAttribute("aria-expanded") !== "true";
-    menuBtn.setAttribute("aria-expanded", String(open));
-    links.classList.toggle("open", open);
-  });
-  links.addEventListener("click", (e) => {
-    if (e.target.closest("a")) { menuBtn.setAttribute("aria-expanded", "false"); links.classList.remove("open"); }
-  });
-
-  const navLinks = [...document.querySelectorAll(".nav-links a[href^='#']")];
-  const sections = navLinks.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
-  const spy = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (en.isIntersecting) navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${en.target.id}`));
+  if (menuBtn && links) {
+    menuBtn.addEventListener("click", () => {
+      const open = menuBtn.getAttribute("aria-expanded") !== "true";
+      menuBtn.setAttribute("aria-expanded", String(open));
+      links.classList.toggle("open", open);
     });
-  }, { rootMargin: "-45% 0px -50% 0px" });
-  sections.forEach((sec) => spy.observe(sec));
+    links.addEventListener("click", (e) => {
+      if (e.target.closest("a")) { menuBtn.setAttribute("aria-expanded", "false"); links.classList.remove("open"); }
+    });
+  }
 
   const root = document.documentElement;
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
   const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : mq.matches;
   const syncTheme = () => root.classList.toggle("is-dark", isDark());
-  $(".theme-toggle").addEventListener("click", () => {
-    root.dataset.theme = isDark() ? "light" : "dark";
-    try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
-    syncTheme();
-  });
+  const themeBtn = $(".theme-toggle");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      root.dataset.theme = isDark() ? "light" : "dark";
+      try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+      syncTheme();
+    });
+  }
   mq.addEventListener("change", syncTheme);
   syncTheme();
 
+  window.ResearchMap = {
+    selectPaper(id, scroll = false) {
+      selectVenn(id ? { paper: id } : null);
+      if (scroll) {
+        const el = $(".map-wrap");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    },
+    selectTopic(k) { selectVenn(k ? { topic: k } : null); },
+    openStory,
+    focusPub,
+    pageUrl,
+    linkButtons,
+    tagsFor,
+    authorLine,
+    fmtMonth,
+    icon,
+    ICONS
+  };
+
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const els = document.querySelectorAll(".section-head, .map-wrap, .people-wrap, .intro-grid > *, .project, .stories > li, .act-year, .tl");
+    const els = document.querySelectorAll(".section-head, .map-wrap, .qmap-wrap, .people-wrap, .intro-grid > *, .explore-card, .project, .stories > li, .act-year, .tl");
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
-    }, { rootMargin: "0px 0px -8% 0px" });
+    }, { rootMargin: "0px 0px -6% 0px" });
     els.forEach((el) => { el.classList.add("reveal"); io.observe(el); });
   }
+
+  requestAnimationFrame(() => I18N.restoreScroll());
 })();

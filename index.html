@@ -8,7 +8,7 @@
   <meta name="author" content="Llorenç Balada Gaggioli">
   <meta property="og:type" content="profile">
   <meta property="og:title" content="Llorenç Balada Gaggioli">
-  <meta property="og:description" content="Quantum optimal control, polynomial optimization and tensor networks. MSCA PhD Fellow at CTU Prague & LAAS-CNRS.">
+  <meta property="og:description" content="Quantum optimal control, polynomial optimization and tensor networks. MSCA PhD Fellow at CTU Prague &amp; LAAS-CNRS.">
   <meta property="og:image" content="https://llorebaga.github.io/assets/img/profile.jpg">
   <meta property="og:url" content="https://llorebaga.github.io/">
   <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)">
@@ -16,16 +16,16 @@
   <link rel="alternate" hreflang="en" href="https://llorebaga.github.io/?lang=en">
   <link rel="alternate" hreflang="ca" href="https://llorebaga.github.io/?lang=ca">
   <link rel="alternate" hreflang="x-default" href="https://llorebaga.github.io/">
-  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=38">
+  <link rel="stylesheet" href="/assets/css/style.css?v=39">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <script src="assets/js/i18n.js?v=38"></script>
+  <script src="/assets/js/i18n.js?v=39"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -48,21 +48,22 @@
   }
   </script>
 </head>
-<body>
+<body id="top" data-page="home">
   <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
 
   <header class="topbar">
     <nav class="nav container" data-i18n-attr="aria-label:nav.main" aria-label="Main">
-      <a class="brand" href="#top">
+      <a class="brand" href="/" data-page="home">
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="bm-ball" cx="16" cy="16" r="13"/><ellipse class="bm-eq" cx="16" cy="16" rx="13" ry="4.4"/><path class="bm-vec" d="M16 16 L23.2 7.6"/><circle class="bm-tip" cx="23.2" cy="7.6" r="3.1"/></svg>
         <span>Llorenç Balada Gaggioli</span>
       </a>
       <ul id="nav-links" class="nav-links">
-        <li><a href="#research" data-i18n="nav.research">Research</a></li>
-        <li><a href="#papers" data-i18n="nav.papers">Papers</a></li>
-        <li><a href="#people" data-i18n="nav.people">Co-authors</a></li>
-        <li><a href="#activities" data-i18n="nav.activities">Activities</a></li>
-        <li><a href="#cv" data-i18n="nav.cv">CV</a></li>
+        <li><a href="/" data-page="home" data-i18n="nav.home">Home</a></li>
+        <li><a href="/research/" data-page="research" data-i18n="nav.research">Research</a></li>
+        <li><a href="/papers/" data-page="papers" data-i18n="nav.papers">Papers</a></li>
+        <li><a href="/people/" data-page="people" data-i18n="nav.people">Co-authors</a></li>
+        <li><a href="/activities/" data-page="activities" data-i18n="nav.activities">Activities</a></li>
+        <li><a href="/cv/" data-page="cv" data-i18n="nav.cv">CV</a></li>
         <li><a href="#contact" data-i18n="nav.contact">Contact</a></li>
         <li>
           <button class="theme-toggle" type="button" data-i18n-attr="aria-label:nav.theme; title:nav.theme" aria-label="Toggle dark mode" title="Toggle dark mode">
@@ -83,7 +84,7 @@
 
   <main id="main">
     <!-- Hero -->
-    <section id="top" class="hero container">
+    <section class="hero container">
       <div class="hero-text">
         <p class="eyebrow" id="role"></p>
         <h1 id="name"></h1>
@@ -104,7 +105,7 @@
       <div class="card news">
         <h2 class="card-title" data-i18n="news.title">Latest news</h2>
         <ul class="news-list" id="news"></ul>
-        <a class="news-all" href="#papers"><span data-i18n="news.all">All papers</span> →</a>
+        <a class="news-all" href="/papers/"><span data-i18n="news.all">All papers</span> →</a>
       </div>
       <div class="about">
         <h2 class="section-title small" data-i18n="about.title">About me</h2>
@@ -112,109 +113,13 @@
       </div>
     </section>
 
-    <!-- Research map -->
-    <section id="research" class="section container">
+    <!-- Sections directory -->
+    <section id="explore" class="section container explore-section">
       <header class="section-head">
-        <p class="kicker" data-i18n="research.kicker">Research</p>
-        <h2 class="section-title" data-i18n="research.title">PhD research map</h2>
-        <p class="lead" id="research-text"></p>
+        <p class="kicker" data-i18n="explore.kicker">Explore</p>
+        <h2 class="section-title" data-i18n="explore.title">Sections of the site</h2>
       </header>
-
-      <div class="map-wrap card">
-        <div class="map-stage">
-          <svg id="map" viewBox="140 40 840 680" role="group" data-i18n-attr="aria-label:map.aria" aria-label="Research map: three research topics and the papers that connect them"></svg>
-          <ul class="legend" data-i18n-attr="aria-label:legend" aria-label="Legend">
-            <li><span class="dot dot-published"></span><span data-i18n="tag.published">Published</span></li>
-            <li><span class="dot dot-preprint"></span><span data-i18n="tag.preprint">Preprint</span></li>
-            <li><span class="dot dot-ring"></span><span data-i18n="tag.first">First author</span></li>
-          </ul>
-        </div>
-        <aside class="map-panel" id="map-panel" aria-live="polite"></aside>
-      </div>
-    </section>
-
-    <!-- Research, explained -->
-    <section id="explained" class="section container band">
-      <header class="section-head">
-        <p class="kicker" data-i18n="explained.kicker">Research, explained</p>
-        <h2 class="section-title" data-i18n="explained.title">What I work on, in four experiments</h2>
-        <p class="lead" data-i18n="explained.lead">No equations needed. Each one is a small, real simulation of an idea behind my research.</p>
-      </header>
-      <div class="ex-tabs" role="tablist" data-i18n-attr="aria-label:explained.tabs" aria-label="Research topics" id="ex-tabs"></div>
-      <div id="ex-panels"></div>
-    </section>
-
-    <!-- Projects (QOC) -->
-    <section id="projects" class="section container" data-i18n-attr="aria-label:projects.aria" aria-label="Projects">
-      <div id="projects-list"></div>
-    </section>
-
-    <!-- Papers: one illustrated card per paper, with filters and search -->
-    <section id="papers" class="section container">
-      <header class="section-head" id="publications">
-        <p class="kicker" data-i18n="pubs.kicker">Publications</p>
-        <h2 class="section-title" data-i18n="pubs.title">Papers and preprints</h2>
-        <p class="lead" data-i18n="stories.lead">Every paper with a short explanation without jargon and a drawing. Pick one to read it.</p>
-      </header>
-      <div class="filters" id="pub-filters" role="toolbar" data-i18n-attr="aria-label:pubs.filterAria" aria-label="Filter publications"></div>
-      <ul class="stories" id="stories" data-i18n-attr="aria-label:stories.aria" aria-label="Papers and preprints"></ul>
-      <p class="pubs-empty" id="pubs-empty" hidden></p>
-    </section>
-
-    <!-- Co-authors -->
-    <section id="people" class="section container band">
-      <header class="section-head">
-        <p class="kicker" data-i18n="people.kicker">Co-authors</p>
-        <h2 class="section-title" data-i18n="people.title">Who I write papers with</h2>
-        <p class="lead" data-i18n="people.lead">Each line is a paper we wrote together.</p>
-      </header>
-      <div class="people-wrap card">
-        <div class="people-stage">
-          <svg id="people-graph" viewBox="0 0 800 600" role="group" data-i18n-attr="aria-label:people.aria" aria-label="Co-author network"></svg>
-        </div>
-        <aside class="map-panel people-panel" id="people-panel" aria-live="polite"></aside>
-      </div>
-    </section>
-
-    <!-- Activities -->
-    <section id="activities" class="section container">
-      <header class="section-head">
-        <p class="kicker" data-i18n="acts.kicker">Activities</p>
-        <h2 class="section-title" data-i18n="acts.title">Talks, conferences &amp; schools</h2>
-        <p class="lead" data-i18n="places.lead">Where work has taken me.</p>
-      </header>
-      <div class="places-wrap card" id="places">
-        <div class="places-stage">
-          <svg id="places-map" viewBox="0 0 960 600" role="group" data-i18n-attr="aria-label:places.aria" aria-label="Map of places"></svg>
-          <ul class="legend" data-i18n-attr="aria-label:legend" aria-label="Legend">
-            <li><span class="dot pl-dot talk"></span><span data-i18n="places.talk">Gave a talk</span></li>
-            <li><span class="dot pl-dot poster"></span><span data-i18n="tag.poster">Poster</span></li>
-            <li><span class="dot pl-dot attended"></span><span data-i18n="places.attended">Attended</span></li>
-            <li><span class="dot pl-dot lived"></span><span data-i18n="places.home">Studied or worked</span></li>
-          </ul>
-        </div>
-        <aside class="map-panel places-panel" id="places-panel" aria-live="polite"></aside>
-      </div>
-      <div class="filters" id="act-filters" role="toolbar" data-i18n-attr="aria-label:acts.filterAria" aria-label="Filter activities"></div>
-      <div id="acts"></div>
-    </section>
-
-    <!-- CV -->
-    <section id="cv" class="section container">
-      <header class="section-head cv-head">
-        <div>
-          <p class="kicker" data-i18n="cv.kicker">Curriculum vitae</p>
-          <h2 class="section-title" data-i18n="cv.title">Path so far</h2>
-        </div>
-        <div class="cv-actions">
-          <a class="btn" id="cv-link" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
-            <span data-i18n="cv.full">Full CV (PDF)</span>
-          </a>
-          <span class="cv-updated" id="cv-updated"></span>
-        </div>
-      </header>
-      <ol class="timeline" id="timeline"></ol>
+      <div class="explore-grid" id="explore-grid"></div>
     </section>
   </main>
 
@@ -273,11 +178,9 @@
 
   <noscript><p class="container">This site needs JavaScript to show its content. Email: llorenc.balada.gaggioli@fel.cvut.cz</p></noscript>
 
-  <script src="assets/js/data.js?v=38"></script>
-  <script src="assets/js/illustrations.js?v=38"></script>
-  <script src="assets/js/main.js?v=38"></script>
-  <script src="assets/js/explain.js?v=38"></script>
-  <script src="assets/js/places.js?v=38"></script>
-  <script src="assets/js/pulse.js?v=38"></script>
+  <script src="/assets/js/data.js?v=39"></script>
+  <script src="/assets/js/illustrations.js?v=39"></script>
+  <script src="/assets/js/main.js?v=39"></script>
+  <script src="/assets/js/pulse.js?v=39"></script>
 </body>
 </html>

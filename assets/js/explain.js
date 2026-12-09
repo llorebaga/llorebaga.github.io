@@ -545,9 +545,11 @@
   const COLORS = { qc: "var(--blue)", po: "var(--green)", qcomp: "var(--coral)" };
   const keys = Object.keys(E);
   const tabs = document.getElementById("ex-tabs"), panels = document.getElementById("ex-panels");
+  if (!tabs || !panels) return;
   const pubById = Object.fromEntries(S.publications.map((p) => [p.id, p]));
   const built = {};
   let current = null;
+  const paperHref = (id) => (window.ResearchMap && window.ResearchMap.pageUrl ? window.ResearchMap.pageUrl("/papers/", `#pub-${id}`) : `/papers/#pub-${id}`);
 
   keys.forEach((k, i) => {
     const ex = E[k];
@@ -564,7 +566,7 @@
         h("p", { class: "ex-try" }, h("strong", {}, T("ex.try")), tr(ex.tryIt)),
         h("p", { class: "ex-papers" }, T("ex.papers"),
           ex.papers.filter((id) => pubById[id]).map((id, j) => [j ? ", " : "",
-            h("a", { href: `#pub-${id}`, title: pubById[id].title }, id)]))),
+            h("a", { href: paperHref(id), "data-paper-id": id, title: pubById[id].title }, id)]))),
       viz));
     built[k] = { viz, done: false };
   });
@@ -575,11 +577,11 @@
       open(k, false); document.getElementById(`ex-tab-${k}`).focus();
     }
   });
-  // The paper links reuse the publication list's own anchors.
+  // If the publication card is on this page, scroll and flash it; otherwise navigate to /papers/#pub-ID.
   panels.addEventListener("click", (e) => {
-    const a = e.target.closest('a[href^="#pub-"]');
+    const a = e.target.closest("a[data-paper-id]");
     if (!a) return;
-    const card = document.querySelector(a.getAttribute("href"));
+    const card = document.getElementById(`pub-${a.dataset.paperId}`);
     if (!card) return;
     e.preventDefault();
     card.scrollIntoView({ block: "center", behavior: "smooth" });

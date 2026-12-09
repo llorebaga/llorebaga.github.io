@@ -124,6 +124,297 @@ window.SITE = {
     }
   },
 
+  // Structured view of the PhD research map: the central question, the six research questions
+  // (each tied to one or two topics above), the specific question & takeaway of each paper,
+  // and the conceptual / methodological links between papers.
+  researchMap: {
+    central: {
+      question: {
+        en: "How good can a quantum device possibly be?",
+        ca: "Com de bo pot arribar a ser un dispositiu quàntic?"
+      },
+      subtitle: {
+        en: "Certified limits nothing can beat, and protocols that provably reach them.",
+        ca: "Límits certificats que res no pot superar i protocols que hi arriben de manera demostrable."
+      }
+    },
+    topicOrder: ["po", "qc", "qcomp"],
+    topicSub: {
+      po: { en: "Scaling global proofs", ca: "Escalar les proves globals" },
+      qc: { en: "Pulses, speed limits & noise", ca: "Polsos, límits de velocitat i soroll" },
+      qcomp: { en: "Gates & magic-state factories", ca: "Portes i fàbriques d'estats màgics" }
+    },
+    // Ordered top-to-bottom so bridge questions sit between their two topics
+    // and connected papers stay close together along the right-hand link rail.
+    questions: [
+      {
+        id: "q-scale-po",
+        topics: ["po"],
+        question: {
+          en: "How can global optimization proofs scale to thousands of variables?",
+          ca: "Com poden escalar les proves d'optimització global a milers de variables?"
+        },
+        papers: ["LRPOP", "ComPOP"]
+      },
+      {
+        id: "q-optimal-pulses",
+        topics: ["po", "qc"],
+        question: {
+          en: "What is the best control pulse, and the shortest time possible?",
+          ca: "Quin és el millor pols de control, i el temps més curt possible?"
+        },
+        papers: ["QCPOP", "UGS", "RCQC"]
+      },
+      {
+        id: "q-manybody",
+        topics: ["qc"],
+        question: {
+          en: "How do we control quantum systems too big to write down?",
+          ca: "Com controlem sistemes quàntics massa grans per escriure'ls?"
+        },
+        papers: ["TEMPO"]
+      },
+      {
+        id: "q-noise",
+        topics: ["qc"],
+        question: {
+          en: "How do we steer around noise and cancel errors fast?",
+          ca: "Com esquivem el soroll i cancel·lem els errors ràpidament?"
+        },
+        papers: ["RCS", "RSE"]
+      },
+      {
+        id: "q-gates",
+        topics: ["qc", "qcomp"],
+        question: {
+          en: "How hard is an entangling gate compared to local gates?",
+          ca: "Com de difícil és una porta entrellaçadora respecte de les locals?"
+        },
+        papers: ["LR2Q"]
+      },
+      {
+        id: "q-magic",
+        topics: ["qcomp"],
+        question: {
+          en: "How few noisy resources does a magic-state factory need?",
+          ca: "Quants pocs recursos sorollosos necessita una fàbrica d'estats màgics?"
+        },
+        papers: ["MSD", "MSC"]
+      }
+    ],
+    paperSummary: {
+      LRPOP: {
+        question: {
+          en: "What if a large polynomial has low tensor rank?",
+          ca: "I si un polinomi gran té un rang tensorial baix?"
+        },
+        answer: {
+          en: "SDP block sizes follow the CP rank instead of the variable count, certifying global optima for thousands of variables.",
+          ca: "La mida dels blocs SDP segueix el rang CP en lloc del nombre de variables, certificant òptims globals per a milers de variables."
+        }
+      },
+      ComPOP: {
+        question: {
+          en: "What if a function is computed step by step, like a chain?",
+          ca: "I si una funció es calcula pas a pas, com una cadena?"
+        },
+        answer: {
+          en: "State-lifting moment hierarchies exploit tensor-train structure to certify bounds across hundreds or a thousand variables.",
+          ca: "Jerarquies de moments amb estats aprofiten l'estructura de tren de tensors per certificar cotes fins a un miler de variables."
+        }
+      },
+      QCPOP: {
+        question: {
+          en: "Can we find globally optimal control pulses in one run?",
+          ca: "Podem trobar polsos de control globalment òptims en una sola execució?"
+        },
+        answer: {
+          en: "Recasts quantum control as polynomial optimization, avoiding local-optima traps with up to 1,000× fewer runs.",
+          ca: "Reformula el control quàntic com a optimització polinòmica i evita els òptims locals amb acceleracions de fins a 1.000 cops."
+        }
+      },
+      UGS: {
+        question: {
+          en: "Can certified gate synthesis use much smaller polynomials?",
+          ca: "La síntesi certificada de portes pot fer servir polinomis molt més petits?"
+        },
+        answer: {
+          en: "Uses the Magnus expansion to optimize over Hermitian generators instead of full unitaries, keeping global optimality guarantees.",
+          ca: "Fa servir l'expansió de Magnus per optimitzar sobre generadors hermítics en lloc de les unitàries senceres, mantenint el certificat global."
+        }
+      },
+      RCQC: {
+        question: {
+          en: "What fidelity and speed limit can real hardware achieve?",
+          ca: "Quina fidelitat i límit de velocitat pot assolir un maquinari real?"
+        },
+        answer: {
+          en: "Differential moment relaxations prove guaranteed upper bounds on fidelity and lower bounds on control time.",
+          ca: "Les relaxacions diferencials de moments proven cotes superiors garantides de fidelitat i cotes inferiors de temps de control."
+        }
+      },
+      TEMPO: {
+        question: {
+          en: "How do we simulate and optimize controlled many-body systems?",
+          ca: "Com simulem i optimitzem sistemes controlats de molts cossos?"
+        },
+        answer: {
+          en: "Matrix product operators with Magnus–Chebyshev time evolution scale gate synthesis beyond dense matrices.",
+          ca: "Els operadors de producte de matrius amb evolució Magnus–Txebixov escalen la síntesi de portes més enllà de les matrius denses."
+        }
+      },
+      RCS: {
+        question: {
+          en: "If we know the error class, how fast can a pulse cancel it?",
+          ca: "Si coneixem la classe d'error, com de ràpid la pot cancel·lar un pols?"
+        },
+        answer: {
+          en: "Evenly spaced energy ladders reach a proven speed limit, faster by √(d²+1) than when nothing is known about the error.",
+          ca: "Les escales d'energia igualment espaiades assoleixen un límit de velocitat provat, √(d²+1) cops més ràpid que sense conèixer l'error."
+        }
+      },
+      RSE: {
+        question: {
+          en: "How does random noise shape the optimal control path?",
+          ca: "Com determina el soroll aleatori el camí de control òptim?"
+        },
+        answer: {
+          en: "The random Schrödinger equation gives tight error bounds and turns noise minimization into geodesics on SU(n).",
+          ca: "L'equació de Schrödinger aleatòria dona cotes ajustades i converteix la minimització de l'error en geodèsiques a SU(n)."
+        }
+      },
+      LR2Q: {
+        question: {
+          en: "How far is an entangling two-qubit gate from local gates?",
+          ca: "A quina distància és una porta entrellaçadora de les portes locals?"
+        },
+        answer: {
+          en: "Maps Weyl-chamber complexity as distance to low-rank varieties: √iSWAP is closest, and local gates cap at 79.8% fidelity.",
+          ca: "Cartografia la complexitat a la cambra de Weyl com a distància a varietats de rang baix: √iSWAP és la més propera, límit local del 79,8%."
+        }
+      },
+      MSD: {
+        question: {
+          en: "What is the fewest noisy inputs magic-state distillation needs?",
+          ca: "Quin és el mínim d'entrades sorolloses per a la destil·lació d'estats màgics?"
+        },
+        answer: {
+          en: "Any stabilizer factory reduces to one stabilizer code: exactly 9 inputs for quadratic T, 8 for CCZ, and n ≥ 2d at order d.",
+          ca: "Qualsevol fàbrica estabilitzadora es redueix a un sol codi: exactament 9 entrades per a T quadràtic, 8 per a CCZ i n ≥ 2d a ordre d."
+        }
+      },
+      MSC: {
+        question: {
+          en: "Which faults slip past magic-state cultivation checks?",
+          ca: "Quins errors s'escapen de les comprovacions del cultiu d'estats màgics?"
+        },
+        answer: {
+          en: "One stabilizer code on the T gates bounds T-count, shows S-gate proxies tolerate ≤½ distance, and yields full-distance checks.",
+          ca: "Un codi estabilitzador sobre les portes T acota el nombre de T, mostra que els substituts S toleren ≤½ de la distància i dona comprovacions òptimes."
+        }
+      }
+    },
+    // kind: "extends" (directed progression: from -> to) | "shared" (shared method or dual view: from <-> to)
+    links: [
+      {
+        from: "LRPOP", to: "ComPOP", kind: "shared",
+        short: { en: "Tensor structures for POP", ca: "Estructures tensorials en POP" },
+        detail: {
+          en: "Two complementary ways to break the curse of dimensionality in moment–SOS hierarchies: canonical polyadic low rank (LRPOP) and tensor-train composition chains (ComPOP).",
+          ca: "Dues maneres complementàries de trencar la maledicció de la dimensionalitat en jerarquies de moments–SOS: rang canònic poliàdic baix (LRPOP) i cadenes de composició en tren de tensors (ComPOP)."
+        }
+      },
+      {
+        from: "ComPOP", to: "QCPOP", kind: "extends",
+        short: { en: "Scales control POPs", ca: "Escala el control en POP" },
+        detail: {
+          en: "ComPOP exploits the step-by-step chain structure of dynamical systems—applied directly to quantum optimal control—so polynomial-optimization proofs scale beyond small systems.",
+          ca: "ComPOP aprofita l'estructura en cadena pas a pas dels sistemes dinàmics —aplicada directament al control òptim quàntic— perquè les proves d'optimització polinòmica escalin a sistemes més grans."
+        }
+      },
+      {
+        from: "QCPOP", to: "UGS", kind: "extends",
+        short: { en: "Compact Magnus generators", ca: "Generadors de Magnus compactes" },
+        detail: {
+          en: "UGS builds on QCPOP by using the Magnus expansion to optimize over Hermitian generators instead of full unitaries, shrinking the polynomial while keeping global optimality certificates.",
+          ca: "UGS parteix de QCPOP i fa servir l'expansió de Magnus per optimitzar sobre generadors hermítics en lloc de les unitàries senceres, reduint el polinomi sense perdre el certificat d'optimalitat global."
+        }
+      },
+      {
+        from: "QCPOP", to: "RCQC", kind: "extends",
+        short: { en: "Continuous-time speed limits", ca: "Límits de velocitat en temps continu" },
+        detail: {
+          en: "Moves from discrete-time pulse optimization (QCPOP) to differential moment relaxations (RCQC) that rigorously certify reachability limits and minimum control times.",
+          ca: "Passa de l'optimització de polsos en temps discret (QCPOP) a relaxacions diferencials de moments (RCQC) que certifiquen rigorosament límits d'assolibilitat i temps mínims de control."
+        }
+      },
+      {
+        from: "UGS", to: "TEMPO", kind: "shared",
+        short: { en: "Magnus time evolution", ca: "Evolució amb Magnus" },
+        detail: {
+          en: "Both replace fine time-slicing with the Magnus expansion: UGS to keep polynomial gate synthesis compact, and TEMPO combined with MPOs to scale to many-body systems.",
+          ca: "Tots dos substitueixen la discretització fina del temps per l'expansió de Magnus: UGS per mantenir compacta la síntesi polinòmica de portes, i TEMPO combinat amb MPO per escalar a molts cossos."
+        }
+      },
+      {
+        from: "ComPOP", to: "TEMPO", kind: "shared",
+        short: { en: "1D tensor chains (TT / MPO)", ca: "Cadenes de tensors 1D (TT / MPO)" },
+        detail: {
+          en: "Both tame high-dimensional structure with a 1D chain of small tensors: tensor trains in polynomial optimization (ComPOP) and matrix product operators in many-body quantum control (TEMPO).",
+          ca: "Tots dos domen l'alta dimensió amb una cadena 1D de tensors petits: trens de tensors en optimització polinòmica (ComPOP) i operadors de producte de matrius en control de molts cossos (TEMPO)."
+        }
+      },
+      {
+        from: "RCQC", to: "RCS", kind: "shared",
+        short: { en: "Numerical vs. analytical speed limits", ca: "Límits de velocitat numèrics i analítics" },
+        detail: {
+          en: "Two routes to quantum speed limits: numerical moment certificates for arbitrary constrained hardware (RCQC) and analytical lower bounds for robust error cancellation (RCS).",
+          ca: "Dues vies cap als límits de velocitat quàntics: certificats numèrics de moments per a maquinari amb restriccions (RCQC) i cotes inferiors analítiques per cancel·lar errors de forma robusta (RCS)."
+        }
+      },
+      {
+        from: "RCS", to: "RSE", kind: "shared",
+        short: { en: "Static vs. stochastic noise", ca: "Soroll estàtic i estocàstic" },
+        detail: {
+          en: "Two complementary models of noisy control: time-optimal cancellation of partially known static error classes (RCS) vs. geometric steering through random noise on SU(n) (RSE).",
+          ca: "Dos models complementaris de control amb soroll: cancel·lació en temps òptim de classes d'errors estàtics parcialment coneguts (RCS) i guiatge geomètric sota soroll aleatori a SU(n) (RSE)."
+        }
+      },
+      {
+        from: "RSE", to: "LR2Q", kind: "shared",
+        short: { en: "Geometry of gate complexity", ca: "Geometria de la complexitat de portes" },
+        detail: {
+          en: "Both view quantum gates through geometry: Riemannian geodesics measuring noise-coupled complexity on SU(n) (RSE) and distances to determinantal varieties in the Weyl chamber (LR2Q).",
+          ca: "Tots dos miren les portes quàntiques amb geometria: geodèsiques riemannianes que mesuren la complexitat acoblada al soroll a SU(n) (RSE) i distàncies a varietats determinantals a la cambra de Weyl (LR2Q)."
+        }
+      },
+      {
+        from: "UGS", to: "LR2Q", kind: "shared",
+        short: { en: "Synthesizing vs. measuring gates", ca: "Sintetitzar i mesurar portes" },
+        detail: {
+          en: "UGS computes globally optimal control pulses to build a target gate, while LR2Q quantifies the intrinsic nonlocal difficulty of two-qubit gates themselves.",
+          ca: "UGS calcula polsos de control globalment òptims per construir una porta objectiu, mentre que LR2Q quantifica la dificultat no local intrínseca de les portes de dos qubits."
+        }
+      },
+      {
+        from: "LRPOP", to: "LR2Q", kind: "shared",
+        short: { en: "Low-rank structure thread", ca: "Fil de l'estructura de rang baix" },
+        detail: {
+          en: "The same low-rank mathematical lens across domains: low-rank tensor decompositions unlock scalable global optimization (LRPOP) and low-rank determinantal varieties map two-qubit gate complexity (LR2Q).",
+          ca: "La mateixa lent matemàtica de rang baix en dos dominis: les descomposicions tensorials de rang baix fan escalar l'optimització global (LRPOP) i les varietats determinantals de rang baix cartografien la complexitat de portes (LR2Q)."
+        }
+      },
+      {
+        from: "MSD", to: "MSC", kind: "extends",
+        short: { en: "Same single stabilizer code", ca: "Un mateix codi estabilitzador" },
+        detail: {
+          en: "MSD proves every stabilizer distillation factory reduces to one stabilizer code; MSC extends that exact code reduction to non-Clifford magic-state cultivation, directly linking both paradigms.",
+          ca: "MSD demostra que tota fàbrica de destil·lació estabilitzadora es redueix a un sol codi estabilitzador; MSC estén aquesta reducció exacta al cultiu no Clifford i connecta directament tots dos paradigmes."
+        }
+      }
+    ]
+  },
+
   /*
    * Publications, newest first.
    * status: "published" | "preprint"   firstAuthor: true if I am first author
