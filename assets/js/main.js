@@ -455,7 +455,7 @@
       { key: "all", label: T("pubs.all"), test: () => true },
       ...topicKeys.filter((k) => !(k === hubKey && S.topics[k].all)).map((k) => ({ key: k, label: tr(S.topics[k].name), test: (p) => p.topics.includes(k) })),
       { key: "first", label: T("pubs.first"), test: (p) => p.firstAuthor },
-      { key: "published", label: T("pubs.published"), test: (p) => p.status === "published" }
+      { key: "published", label: T("pubs.published"), test: (p) => p.status === "published" || p.status === "accepted" }
     ];
     let pubFilter = "all", pubQuery = "";
     const pubEmpty = $("#pubs-empty");
@@ -550,7 +550,17 @@
       const authors = p.authors.map((a) => { const [l, f] = splitName(a); return tex(f ? `${l}, ${f}` : l); }).join(" and ");
       const arxiv = p.links.arxiv && p.links.arxiv.match(/abs\/(.+)$/);
       const fields = p.cite
-        ? [["title", title], ["author", authors], ["journal", p.cite.journal], ["volume", p.cite.volume], ["pages", p.cite.number], ["year", year], ["doi", p.cite.doi]]
+        ? [
+            ["title", title],
+            ["author", authors],
+            ["journal", p.cite.journal],
+            ...(p.cite.volume ? [["volume", p.cite.volume]] : []),
+            ...(p.cite.number ? [["pages", p.cite.number]] : []),
+            ["year", year],
+            ...(p.cite.doi ? [["doi", p.cite.doi]] : []),
+            ...(p.cite.note ? [["note", p.cite.note]] : []),
+            ...(!p.cite.doi && arxiv ? [["eprint", arxiv[1]], ["archivePrefix", "arXiv"], ["url", p.links.arxiv]] : [])
+          ]
         : [["title", title], ["author", authors], ["year", year], ...(arxiv ? [["eprint", arxiv[1]], ["archivePrefix", "arXiv"], ["url", p.links.arxiv]] : [])];
       const pad = Math.max(...fields.map(([k]) => k.length));
       return `@${p.cite ? "article" : "misc"}{${key},\n${fields.map(([k, v]) => `  ${k.padEnd(pad)} = {${v}}`).join(",\n")}\n}`;

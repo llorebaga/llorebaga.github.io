@@ -258,7 +258,7 @@ main, .footer { position: relative; z-index: 1; }
   font: 700 10.5px var(--sans); letter-spacing: .02em; border: 2.5px solid var(--node-stroke);
   background: var(--surface-2); color: var(--ink);
 }
-.news-bubble.published { background: var(--green); color: #fffefb; }
+.news-bubble.published, .news-bubble.accepted { background: var(--green); color: #fffefb; }
 .news-bubble.preprint { background: var(--yellow); color: #24323a; }
 .news-bubble.first { border-width: 4px; border-color: var(--node-stroke-strong); }
 .news-date { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); }
@@ -305,11 +305,11 @@ main, .footer { position: relative; z-index: 1; }
 .m-paper .bubble { transform-box: fill-box; transform-origin: center; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
 .m-paper circle { stroke: var(--node-stroke); stroke-width: 2.5; filter: drop-shadow(0 8px 14px rgba(31, 47, 58, 0.14)); }
 .m-paper.first circle { stroke: var(--node-stroke-strong); stroke-width: 4.5; }
-.m-paper.published circle { fill: var(--green); }
+.m-paper.published circle, .m-paper.accepted circle { fill: var(--green); }
 .m-paper.preprint circle { fill: var(--yellow); }
 .m-paper text { font: 700 14px var(--sans); letter-spacing: .04em; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .m-paper text.long { font-size: 12px; letter-spacing: .01em; }
-.m-paper.published text { fill: #fffefb; }
+.m-paper.published text, .m-paper.accepted text { fill: #fffefb; }
 .m-paper.preprint text { fill: #24323a; }
 .m-paper:hover .bubble, .m-paper:focus-visible .bubble, .m-paper.active .bubble { transform: scale(1.18); }
 .m-paper:focus-visible circle { stroke: var(--blue); stroke-width: 5; }
@@ -477,7 +477,7 @@ main, .footer { position: relative; z-index: 1; }
   font: 700 9.5px var(--sans); letter-spacing: .03em; flex: none;
   border: 1.8px solid var(--node-stroke); background: var(--surface-2); color: var(--ink);
 }
-.qm-badge.published { background: var(--green); color: #fffefb; }
+.qm-badge.published, .qm-badge.accepted { background: var(--green); color: #fffefb; }
 .qm-badge.preprint { background: var(--yellow); color: #24323a; }
 .qm-badge.first { border-width: 2.4px; border-color: var(--node-stroke-strong); }
 .qm-paper-title { font: 500 12px/1.34 var(--sans); color: var(--ink); text-align: left; }
@@ -654,7 +654,7 @@ main, .footer { position: relative; z-index: 1; }
   border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
   background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--line);
 }
-.tag.published { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green-ink); border-color: transparent; }
+.tag.published, .tag.accepted { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green-ink); border-color: transparent; }
 .tag.preprint { background: color-mix(in srgb, var(--yellow) 26%, transparent); color: var(--yellow-ink); border-color: transparent; }
 .tag.topic { background: var(--blue-tint); color: var(--accent-ink); border-color: transparent; }
 .tag.topic-po { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green-ink); }
@@ -1018,7 +1018,7 @@ address { font-style: normal; color: var(--ink-soft); margin-top: 12px; font-siz
   display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 999px;
   font: 700 9.5px var(--sans); letter-spacing: .02em; border: 2px solid var(--node-stroke); background: var(--surface-2); color: var(--ink); flex: none;
 }
-.mini-badge.published { background: var(--green); color: #fffefb; }
+.mini-badge.published, .mini-badge.accepted { background: var(--green); color: #fffefb; }
 .mini-badge.preprint { background: var(--yellow); color: #24323a; }
 .mini-badge.first { border-width: 3px; border-color: var(--node-stroke-strong); }
 .link-btn.accent { background: var(--blue-tint); border-color: transparent; color: var(--accent-ink) !important; }

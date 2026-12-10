@@ -417,7 +417,7 @@ window.SITE = {
 
   /*
    * Publications, newest first.
-   * status: "published" | "preprint"   firstAuthor: true if I am first author
+   * status: "published" | "accepted" | "preprint"   firstAuthor: true if I am first author
    * topics: keys from `topics` above; the paper sits between them on the research map
    * map: false keeps a paper off the research map (papers without topics are left off anyway)
    */
@@ -535,12 +535,13 @@ window.SITE = {
       id: "RCQC",
       title: "Reachability and optimal-time certificates for quantum control",
       authors: ["Younes Naceur", "Llorenç Balada Gaggioli"],
-      venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
+      venue: { en: "Accepted in npj Quantum Information", ca: "Acceptat a npj Quantum Information" },
       date: "2026-06-24",
-      status: "preprint",
+      status: "accepted",
       firstAuthor: false,
       topics: ["qc", "po"],
       links: { arxiv: "https://arxiv.org/abs/2606.24645" },
+      cite: { journal: "npj Quantum Information", note: "Accepted" },
       plain: {
         hook: { en: "Proofs of what a quantum controller can and cannot do in a given time.", ca: "Proves del que un control quàntic pot i no pot fer en un temps donat." },
         text: {
@@ -645,12 +646,13 @@ window.SITE = {
       id: "LRPOP",
       title: "Global optimization of low-rank polynomials",
       authors: ["Llorenç Balada Gaggioli", "Didier Henrion", "Milan Korda"],
-      venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
+      venue: { en: "Accepted in SIAM Journal on Optimization", ca: "Acceptat a SIAM Journal on Optimization" },
       date: "2025-12-09",
-      status: "preprint",
+      status: "accepted",
       firstAuthor: true,
       topics: ["po"],
       links: { arxiv: "https://arxiv.org/abs/2512.08394", code: "https://github.com/llorebaga/LRPOP" },
+      cite: { journal: "SIAM Journal on Optimization", note: "Accepted" },
       plain: {
         hook: { en: "When a polynomial hides a simple structure, its global minimum can be found at huge scale.", ca: "Quan un polinomi amaga una estructura senzilla, se'n pot trobar el mínim global a gran escala." },
         text: {

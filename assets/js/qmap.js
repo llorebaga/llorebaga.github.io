@@ -780,7 +780,7 @@
     inspector.replaceChildren(
       h("div", { class: "qmi-idle" },
         h("ul", { class: "legend qmi-legend", "aria-label": T("legend") },
-          h("li", {}, h("span", { class: "dot dot-published" }), T("tag.published")),
+          h("li", {}, h("span", { class: "dot dot-published" }), T("legend.published")),
           h("li", {}, h("span", { class: "dot dot-preprint" }), T("tag.preprint")),
           h("li", {}, h("span", { class: "dot dot-ring" }), T("tag.first")),
           h("li", {}, h("span", { class: "qm-leg-line extends", "aria-hidden": "true" }), T("qmap.legendExtends")),
