@@ -425,6 +425,7 @@ window.SITE = {
     {
       id: "MSC",
       title: "The limits of magic-state cultivation",
+      cover: "assets/img/papers/MSC.webp",
       authors: ["Llorenç Balada Gaggioli", "Jakub Mareček"],
       venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
       date: "2026-11-18",
@@ -452,6 +453,7 @@ window.SITE = {
     {
       id: "LR2Q",
       title: "Low-rank geometry of two-qubit gates",
+      cover: "assets/img/papers/LR2Q.webp",
       authors: ["Llorenç Balada Gaggioli"],
       venue: "APS Open Science 1, 000206",
       date: "2026-11-05",
@@ -480,6 +482,7 @@ window.SITE = {
     {
       id: "MSD",
       title: "The limits of magic-state distillation",
+      cover: "assets/img/papers/MSD.webp",
       authors: ["Llorenç Balada Gaggioli", "Jakub Mareček"],
       venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
       date: "2026-10-22",
@@ -507,6 +510,7 @@ window.SITE = {
     {
       id: "RCS",
       title: "Time-optimal robust quantum control for partially known errors",
+      cover: "assets/img/papers/RCS.webp",
       authors: ["Llorenç Balada Gaggioli"],
       venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
       date: "2026-10-15",
@@ -534,6 +538,7 @@ window.SITE = {
     {
       id: "RCQC",
       title: "Reachability and optimal-time certificates for quantum control",
+      cover: "assets/img/papers/RCQC.webp",
       authors: ["Younes Naceur", "Llorenç Balada Gaggioli"],
       venue: { en: "Accepted in npj Quantum Information", ca: "Acceptat a npj Quantum Information" },
       date: "2026-06-24",
@@ -562,6 +567,7 @@ window.SITE = {
     {
       id: "ComPOP",
       title: "Composition and tensor train structure in polynomial optimization",
+      cover: "assets/img/papers/ComPOP.webp",
       authors: ["Llorenç Balada Gaggioli", "Didier Henrion", "Milan Korda"],
       venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
       date: "2026-04-19",
@@ -589,6 +595,7 @@ window.SITE = {
     {
       id: "RSE",
       title: "Geometric quantum control and the random Schrödinger equation",
+      cover: "assets/img/papers/RSE.webp",
       authors: ["Rufus Lawrence", "Aleš Wodecki", "Johannes Aspman", "Llorenç Balada Gaggioli", "Jakub Mareček"],
       venue: "Physical Review Research 8, 013150",
       date: "2026-02-10",
@@ -617,6 +624,7 @@ window.SITE = {
     {
       id: "TEMPO",
       title: "Time evolution of controlled many-body quantum systems with matrix product operators",
+      cover: "assets/img/papers/TEMPO.webp",
       authors: ["Llorenç Balada Gaggioli", "Jakub Mareček"],
       venue: "Physical Review A 112, 062612",
       date: "2025-12-09",
@@ -645,6 +653,7 @@ window.SITE = {
     {
       id: "LRPOP",
       title: "Global optimization of low-rank polynomials",
+      cover: "assets/img/papers/LRPOP.webp",
       authors: ["Llorenç Balada Gaggioli", "Didier Henrion", "Milan Korda"],
       venue: { en: "Accepted in SIAM Journal on Optimization", ca: "Acceptat a SIAM Journal on Optimization" },
       date: "2025-12-09",
@@ -673,6 +682,7 @@ window.SITE = {
     {
       id: "QCPOP",
       title: "Globally optimal control of quantum dynamics",
+      cover: "assets/img/papers/QCPOP.webp",
       authors: ["Denys I. Bondar", "Llorenç Balada Gaggioli", "Georgios Korpas", "Jakub Mareček", "Jiri Vala", "Kurt Jacobs"],
       venue: "Physical Review Research 7, 043202",
       date: "2025-11-21",
@@ -701,6 +711,7 @@ window.SITE = {
     {
       id: "UGS",
       title: "Unitary gate synthesis via polynomial optimization",
+      cover: "assets/img/papers/UGS.webp",
       authors: ["Llorenç Balada Gaggioli", "Denys I. Bondar", "Jiri Vala", "Roman Ovsiannikov", "Jakub Mareček"],
       venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
       date: "2025-08-02",
@@ -728,6 +739,7 @@ window.SITE = {
     {
       id: "LIP",
       title: "Maximization of linear independence of basis function products",
+      cover: "assets/img/papers/LIP.webp",
       authors: ["Georgii N. Sizov", "Vincent Lazeran", "Llorenç Balada Gaggioli", "Viktor N. Staroverov"],
       venue: "The Journal of Chemical Physics 160, 234106",
       date: "2024-06-18",

@@ -109,7 +109,9 @@
   const authorLine = (p) => p.authors.map((a, i) => [i ? ", " : "", byMe(a) ? h("strong", {}, a) : a]);
   const snippet = (text, n = 260) => text.length > n ? text.slice(0, text.lastIndexOf(" ", n)) + "…" : text;
   const ILL = window.ILLUSTRATIONS || {};
-  const art = (p) => (ILL[p.id] || ILL._default || (() => ""))(p);
+  const art = (p, eager = false) => p.cover
+    ? `<img class="paper-cover" src="${asset(p.cover)}?v=50" alt="" width="960" height="640" loading="${eager ? "eager" : "lazy"}" decoding="async">`
+    : (ILL[p.id] || ILL._default || (() => ""))(p);
 
   // Forward declarations for cross-section actions
   let selectVenn = () => {};
@@ -477,30 +479,54 @@
       renderPubs();
     };
     setPubQuery = (q) => { pubQuery = q; pubSearch.value = q; renderPubs(); };
-    // One illustrated card per paper (newest first, as in data.js). The card opens the plain-words
-    // story; the row underneath keeps the quick links. Drawings come from illustrations.js.
-    function pubCard(p) {
-      return h("li", { id: `pub-${p.id}` },
-        h("article", { class: "story-card card" },
-          h("a", { class: "story-open", href: `#story-${p.id}`, onclick: (e) => { e.preventDefault(); openStory(p.id); } },
-            h("div", { class: "story-art", html: art(p) }),
-            h("div", { class: "story-card-body" },
-              h("p", { class: "story-meta" },
-                h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
-                `${p.date.slice(0, 4)} · ${T(`tag.${p.status}`)}`),
-              h("h3", {}, p.title),
-              h("p", { class: "story-authors" }, authorLine(p)),
-              h("p", { class: "story-venue" }, tr(p.venue)),
-              p.plain ? h("p", { class: "story-hook" }, tr(p.plain.hook)) : null)),
-          h("div", { class: "story-actions links" },
-            ...linkButtons(p),
-            h("button", { class: "link-btn", type: "button", onclick: () => openCite(p.id) }, icon(ICONS.quote), T("pubs.cite")))));
+    // One 3D flip card per paper (newest first, as in data.js): pure MIT Press illustration
+    // on the front; hovering (or tapping on touch devices) flips smoothly to reveal the title,
+    // metadata, hook, and quick links. Clicking the back opens the full plain-words story modal.
+    let flippedCard = null;
+    function setFlipped(card) {
+      if (flippedCard && flippedCard !== card) flippedCard.classList.remove("is-flipped");
+      flippedCard = card;
+      if (card) card.classList.add("is-flipped");
     }
+    function pubCard(p, i) {
+      const card = h("article", { class: "story-card flip-card" });
+      const front = h("div", {
+        class: "flip-face flip-front",
+        "aria-hidden": "true",
+        html: art(p, i < 6),
+        onclick: (e) => { e.stopPropagation(); setFlipped(card); }
+      });
+      const back = h("div", { class: "flip-face flip-back" },
+        h("a", {
+          class: "story-open",
+          href: `#story-${p.id}`,
+          onclick: (e) => { e.preventDefault(); openStory(p.id); }
+        },
+          h("p", { class: "story-meta" },
+            h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
+            `${p.date.slice(0, 4)} · ${T(`tag.${p.status}`)}`),
+          h("h3", {}, p.title),
+          h("p", { class: "story-authors" }, authorLine(p)),
+          h("p", { class: "story-venue" }, tr(p.venue)),
+          p.plain ? h("p", { class: "story-hook" }, tr(p.plain.hook)) : null),
+        h("div", { class: "story-actions links" },
+          p.plain ? h("button", { class: "link-btn accent", type: "button", onclick: () => openStory(p.id) }, icon(ICONS.book), T("story.short")) : null,
+          ...linkButtons(p),
+          h("button", { class: "link-btn", type: "button", onclick: () => openCite(p.id) }, icon(ICONS.quote), T("pubs.cite"))));
+
+      card.append(h("div", { class: "flip-inner" }, front, back));
+      card.addEventListener("mouseleave", () => { if (flippedCard === card) setFlipped(null); });
+      return h("li", { id: `pub-${p.id}` }, card);
+    }
+    document.addEventListener("click", (e) => {
+      if (flippedCard && !e.target.closest(".flip-card")) setFlipped(null);
+    });
     function renderPubs() {
+      flippedCard = null;
       const f = pubFilters.find((x) => x.key === pubFilter);
       const words = fold(pubQuery).split(/\s+/).filter(Boolean);
       const items = S.publications.filter((p) => f.test(p) && words.every((w) => haystack(p).includes(w)));
-      pubList.replaceChildren(...items.map(pubCard));
+      pubList.replaceChildren(...items.map((p, i) => pubCard(p, i)));
       pubEmpty.hidden = items.length > 0;
       pubEmpty.textContent = T("pubs.empty");
     }
@@ -510,6 +536,7 @@
       if (!li) return;
       const card = li.querySelector(".story-card");
       li.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" });
+      setFlipped(card);
       card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
       setTimeout(() => card.classList.remove("flash"), 1800);
       history.replaceState(null, "", `#pub-${id}`);
@@ -604,7 +631,9 @@
     function renderStory() {
       const p = storyPubs[storyIdx];
       const go = (fn) => () => { storyDialog.close(); fn(); };
-      $("#story-art").innerHTML = art(p);
+      const storyFig = $("#story-art");
+      storyFig.classList.toggle("has-cover", !!p.cover);
+      storyFig.innerHTML = art(p, true);
       $("#story-count").textContent = T("story.count", { i: storyIdx + 1, n: storyPubs.length });
       $("#story-body").replaceChildren(
         h("p", { class: "kicker" }, T("story.kicker")),
