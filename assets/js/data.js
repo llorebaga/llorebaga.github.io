@@ -52,6 +52,9 @@ window.SITE = {
   },
 
   news: [
+    { date: "2026-12", kind: "preprint", paper: "RSPOP", text: {
+      en: "New preprint: <em>Restoring sparsity in polynomial optimization</em>.",
+      ca: "Nou preprint: <em>Restoring sparsity in polynomial optimization</em>." } },
     { date: "2026-11", kind: "preprint", paper: "MSC", text: {
       en: "New preprint with Jakub Mareček: <em>The limits of magic-state cultivation</em>.",
       ca: "Nou preprint amb Jakub Mareček: <em>The limits of magic-state cultivation</em>." } },
@@ -154,7 +157,7 @@ window.SITE = {
           en: "How can global optimization proofs scale to thousands of variables?",
           ca: "Com poden escalar les proves d'optimització global a milers de variables?"
         },
-        papers: ["LRPOP", "ComPOP"]
+        papers: ["RSPOP", "ComPOP", "LRPOP"]
       },
       {
         id: "q-optimal-pulses",
@@ -203,6 +206,16 @@ window.SITE = {
       }
     ],
     paperSummary: {
+      RSPOP: {
+        question: {
+          en: "What if a few global constraints destroy a problem's sparsity?",
+          ca: "I si unes poques restriccions globals destrueixen l'esparsitat d'un problema?"
+        },
+        answer: {
+          en: "Elimination-guided lifting restores sparsity with provably near-optimal treewidth, certifying bounds on power networks and sphere problems past 1,000 variables.",
+          ca: "L'aixecament guiat per eliminació restaura l'esparsitat amb amplada d'arbre gairebé òptima, certificant cotes en xarxes elèctriques i problemes a l'esfera de més de 1.000 variables."
+        }
+      },
       LRPOP: {
         question: {
           en: "What if a large polynomial has low tensor rank?",
@@ -317,6 +330,22 @@ window.SITE = {
     // kind: "extends" (directed progression: from -> to) | "shared" (shared method or dual view: from <-> to)
     links: [
       {
+        from: "RSPOP", to: "ComPOP", kind: "shared",
+        short: { en: "Variable lifting for sparsity", ca: "Aixecament de variables per esparsitat" },
+        detail: {
+          en: "Both introduce auxiliary lifted variables so moment–SOS hierarchies stay sparse: ComPOP lifts intermediate chain states along tensor trains, while RSPOP lifts partial sums along an elimination order with tight treewidth guarantees.",
+          ca: "Tots dos introdueixen variables auxiliars aixecades perquè les jerarquies de moments–SOS es mantinguin esparses: ComPOP aixeca estats intermedis al llarg de trens de tensors, mentre que RSPOP aixeca sumes parcials seguint un ordre d'eliminació amb garanties ajustades d'amplada d'arbre."
+        }
+      },
+      {
+        from: "RSPOP", to: "LRPOP", kind: "shared",
+        short: { en: "Breaking dense POP bottlenecks", ca: "Trencar colls d'ampolla en POP" },
+        detail: {
+          en: "Both scale moment–SOS hierarchies far beyond dense relaxations: LRPOP shrinks SDP blocks via low-rank CP structure, while RSPOP splits global coupling constraints to restore small sparse cliques.",
+          ca: "Tots dos fan escalar les jerarquies de moments–SOS molt més enllà de les relaxacions denses: LRPOP redueix els blocs SDP amb estructura CP de rang baix, mentre que RSPOP divideix les restriccions globals d'acoblament per restaurar cliques esparses petites."
+        }
+      },
+      {
         from: "LRPOP", to: "ComPOP", kind: "shared",
         short: { en: "Tensor structures for POP", ca: "Estructures tensorials en POP" },
         detail: {
@@ -422,6 +451,37 @@ window.SITE = {
    * map: false keeps a paper off the research map (papers without topics are left off anyway)
    */
   publications: [
+    {
+      id: "RSPOP",
+      title: "Restoring sparsity in polynomial optimization",
+      cover: "assets/img/papers/RSPOP.webp",
+      authors: ["Llorenç Balada Gaggioli"],
+      venue: { en: "arXiv preprint", ca: "Preprint a arXiv" },
+      date: "2026-12-11",
+      status: "preprint",
+      firstAuthor: true,
+      topics: ["po"],
+      links: { arxiv: "https://arxiv.org/abs/2612.18189" },
+      plain: {
+        hook: {
+          en: "How do you recover sparsity when a single global constraint tangles every variable together?",
+          ca: "Com recuperes l'esparsitat quan una sola restricció global entrellaça totes les variables?"
+        },
+        text: {
+          en: [
+            "Large polynomial optimization problems are often sparse: each variable interacts only with a few neighbours, which lets sparse moment–SOS hierarchies keep their matrices small and tractable. Yet a single global constraint—such as a budget, a power balance, or a normalization on a sphere—couples all variables at once, collapsing the sparse hierarchy back to the cost of the dense one.",
+            "You can restore sparsity by introducing new variables that split the coupling constraint into short partial sums, but the resulting cost depends critically on how the pieces are chosen. By modelling the problem with a simple hub graph—the sparse core plus one hub vertex per coupling constraint—I prove two-sided bounds on the smallest treewidth any such lifting can achieve, and give an algorithm, elimination-guided lifting, that comes within at most one per coupling constraint of the lower bound.",
+            "Unlike Lagrangian relaxations that weaken the global constraint, the lifted problem is exact and its sparse moment–SOS hierarchy converges to the global optimum. Tested on nonconvex quadratic programs, power networks with over a thousand buses, and quartic problems on the sphere up to 511 variables, the lifted relaxations are often exact where the original sparse formulation runs out of memory."
+          ],
+          ca: [
+            "Els problemes grans d'optimització polinòmica sovint són esparsos: cada variable només interacciona amb uns pocs veïns, cosa que permet que les jerarquies esparses de moments–SOS mantinguin les matrius petites i tractables. Tot i això, una sola restricció global —com un pressupost, un balanç de potència o una normalització sobre una esfera— acobla totes les variables de cop i fa que la jerarquia esparsa torni a costar tant com la densa.",
+            "Es pot restaurar l'esparsitat introduint variables noves que divideixin la restricció d'acoblament en sumes parcials curtes, però el cost final depèn críticament de com es trien aquestes peces. Modelant el problema amb un graf estrella senzill —el nucli espars més un vèrtex central per cada restricció d'acoblament— demostro cotes per dalt i per baix de l'amplada d'arbre mínima que pot assolir qualsevol aixecament així, i dono un algorisme, l'aixecament guiat per eliminació, que queda com a màxim a una unitat per restricció de la cota inferior.",
+            "A diferència de les relaxacions lagrangianes que afebleixen la restricció global, el problema aixecat és exacte i la seva jerarquia esparsa de moments–SOS convergeix a l'òptim global. Provat en programes quadràtics no convexos, xarxes elèctriques de més de mil nodes i problemes quàrtics sobre l'esfera de fins a 511 variables, les relaxacions aixecades sovint són exactes allà on la formulació esparsa original es queda sense memòria."
+          ]
+        }
+      },
+      abstract: "Many large polynomial optimization problems are sparse except for a few coupling constraints, such as a normalization, a budget or a balance, that involve all the variables. A single such constraint makes the sparse moment-SOS hierarchy as expensive as the dense one. One can restore sparsity by splitting the constraints into short pieces with new variables, but how sparse the result is depends on how the pieces are chosen, and no existing method comes with a guarantee on this. Using a simple graph, the sparse part of the problem with one extra vertex for each coupling constraint, we bound the achievable sparsity from both sides. No choice of new variables gives a smaller treewidth than this graph, and our method, elimination-guided lifting, exceeds it by at most one per coupling constraint. The lifted problem is equivalent to the original one and its sparse hierarchy converges. On quadratic programs, power networks with over a thousand buses and quartic problems on the sphere, the lifted relaxations are often exact and reach bounds that neither the original formulation nor the Lagrangian relaxation can."
+    },
     {
       id: "MSC",
       title: "The limits of magic-state cultivation",
@@ -836,7 +896,7 @@ window.SITE = {
         en: "Click anywhere on the landscape to drop a ball, then press Certify to raise the floor. Try a new landscape to see it again.",
         ca: "Fes clic a qualsevol punt del paisatge per deixar caure una bola i després prem Certifica per aixecar el terra. Prova un paisatge nou per tornar-ho a veure."
       },
-      papers: ["QCPOP", "UGS", "RCQC", "LRPOP", "ComPOP"]
+      papers: ["QCPOP", "UGS", "RCQC", "LRPOP", "ComPOP", "RSPOP"]
     },
     qcomp: {
       tab: { en: "Making magic", ca: "Fabricar màgia" },

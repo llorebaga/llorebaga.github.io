@@ -110,7 +110,7 @@
   const snippet = (text, n = 260) => text.length > n ? text.slice(0, text.lastIndexOf(" ", n)) + "…" : text;
   const ILL = window.ILLUSTRATIONS || {};
   const art = (p, eager = false) => p.cover
-    ? `<img class="paper-cover" src="${asset(p.cover)}?v=50" alt="" width="960" height="640" loading="${eager ? "eager" : "lazy"}" decoding="async">`
+    ? `<img class="paper-cover" src="${asset(p.cover)}?v=51" alt="" width="960" height="640" loading="${eager ? "eager" : "lazy"}" decoding="async">`
     : (ILL[p.id] || ILL._default || (() => ""))(p);
 
   // Forward declarations for cross-section actions

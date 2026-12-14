@@ -81,14 +81,15 @@
     "q-magic":          { x: 0.916, stagger: 28 }
   };
   const PAPER_SPEC = {
-    LRPOP:  { x: 0.082, vGap: 36, stagger: 0 },
-    ComPOP: { x: 0.126, vGap: 42, stagger: 12, after: ["LRPOP"], routeRightOf: "LRPOP" },
-    QCPOP:  { x: 0.264, vGap: 40, stagger: 0 },
-    TEMPO:  { x: 0.432, vGap: 34, stagger: 0 },
-    RCS:    { x: 0.586, vGap: 42, stagger: 14 },
+    RSPOP:  { x: 0.098, vGap: 36, stagger: 0 },
+    ComPOP: { x: 0.132, vGap: 40, stagger: 10, after: ["RSPOP"], routeRightOf: "RSPOP" },
+    LRPOP:  { x: 0.098, vGap: 40, stagger: 8,  after: ["ComPOP"], routeLeftOf: "RSPOP" },
+    QCPOP:  { x: 0.270, vGap: 40, stagger: 0 },
+    TEMPO:  { x: 0.434, vGap: 34, stagger: 0 },
+    RCS:    { x: 0.588, vGap: 42, stagger: 14 },
     LR2Q:   { x: 0.756, vGap: 40, stagger: 16 },
     MSD:    { x: 0.916, vGap: 40, stagger: 0 },
-    UGS:    { x: 0.280, vGap: 52, stagger: 0 },
+    UGS:    { x: 0.286, vGap: 52, stagger: 0 },
     RCQC:   { x: 0.452, vGap: 52, stagger: 14, after: ["TEMPO"] },
     RSE:    { x: 0.662, vGap: 44, stagger: 10, after: ["RCS"], routeRightOf: "RCS" },
     MSC:    { x: 0.916, vGap: 48, stagger: 0 }
@@ -428,10 +429,19 @@
           const sib = B(`p:${spec.routeRightOf}`);
           const x1 = qb.r - 16;
           const y1 = qb.b + 1;
-          const gutterX = sib.r + 15;
+          const gutterX = sib.r + 13;
           tx = Math.min(pb.r - 16, gutterX);
           ty = pb.t - 1;
           d = `M${x1.toFixed(1)} ${y1.toFixed(1)} C${gutterX.toFixed(1)} ${(y1 + 26).toFixed(1)} ${gutterX.toFixed(1)} ${(ty - 28).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+        } else if (spec.routeLeftOf && B(`p:${spec.routeLeftOf}`)) {
+          // Sweep cleanly down the open left margin past upper sibling cards into the bottom sibling's left side.
+          const sib = B(`p:${spec.routeLeftOf}`);
+          const x1 = qb.l + 14;
+          const y1 = qb.b + 1;
+          const gutterX = Math.max(ox + 9, sib.l - 12);
+          tx = pb.l - 1;
+          ty = pb.t + Math.min(28, pb.h * 0.36);
+          d = `M${x1.toFixed(1)} ${y1.toFixed(1)} C${gutterX.toFixed(1)} ${(y1 + 22).toFixed(1)} ${gutterX.toFixed(1)} ${(y1 + 48).toFixed(1)} ${gutterX.toFixed(1)} ${(ty - 28).toFixed(1)} Q${gutterX.toFixed(1)} ${ty.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
         } else {
           const x1 = qb.cx + (directPapers.length > 1 ? -14 : 0);
           const y1 = qb.b + 1;
@@ -449,7 +459,7 @@
       });
     });
 
-    // 4) Paper <-> Paper connections (4 directed `extends` arrows + 8 dashed `shared` links)
+    // 4) Paper <-> Paper connections (4 directed `extends` arrows + dashed `shared` links)
     const bottomBase = maxBottom + oy;
     function arrowHead(tx, ty, angleRad) {
       const len = 7.5, half = 4.2;
@@ -502,12 +512,30 @@
       }
 
       // Local adjacent `shared` links
-      if (pair === "LRPOP->ComPOP") {
-        const x1 = a.cx - 8, y1 = a.b + 1, x2 = b.l + 30, y2 = b.t - 1;
+      if (pair === "RSPOP->ComPOP") {
+        const x1 = a.cx + 8, y1 = a.b + 1, x2 = b.l + 30, y2 = b.t - 1;
         const my = (y1 + y2) / 2;
         return {
           d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
           sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "LRPOP->ComPOP") {
+        const x1 = a.cx + 10, y1 = a.t - 1, x2 = b.l + 34, y2 = b.b + 1;
+        const my = (y1 + y2) / 2;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: (x1 + x2) / 2, tipY: my, long: false
+        };
+      }
+      if (pair === "RSPOP->LRPOP") {
+        // Drops straight down the open inner-left corridor between RSPOP/LRPOP and ComPOP
+        const comBox = B("p:ComPOP");
+        const laneX = comBox ? Math.max(a.l + 14, Math.min(a.l + 22, comBox.l - 14)) : a.l + 18;
+        const x1 = laneX, y1 = a.b + 1, x2 = laneX, y2 = b.t - 1;
+        return {
+          d: `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          sx: x1, sy: y1, ex: x2, ey: y2, tipX: laneX, tipY: (y1 + y2) / 2, long: false
         };
       }
       if (pair === "UGS->TEMPO") {
@@ -567,11 +595,9 @@
         };
       }
       if (pair === "LRPOP->LR2Q") {
-        // Drops along the open left margin past ComPOP, along the outer bottom rail, and up into LR2Q
-        const comBox = B("p:ComPOP");
+        // Drops straight from LRPOP (bottom of column 1) along the outer bottom rail and up into LR2Q
         const railY = bottomBase + 46;
-        const leftLane = comBox ? Math.max(ox + 12, Math.min(a.l + 18, comBox.l - 16)) : a.l + 18;
-        const x1 = leftLane, y1 = a.b + 1;
+        const x1 = a.cx - 10, y1 = a.b + 1;
         const x2 = b.r - 20, y2 = b.b + 1;
         return {
           d: `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${(railY - 16).toFixed(1)} Q${x1.toFixed(1)} ${railY.toFixed(1)} ${(x1 + 20).toFixed(1)} ${railY.toFixed(1)} L${(x2 - 20).toFixed(1)} ${railY.toFixed(1)} Q${x2.toFixed(1)} ${railY.toFixed(1)} ${x2.toFixed(1)} ${(railY - 20).toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`,
