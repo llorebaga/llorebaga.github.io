@@ -32,6 +32,7 @@
   const now = new Date();
   const nowKey = now.getFullYear() * 100 + (now.getMonth() + 1);
   const ymKey = (d) => { const { y, m } = parseYM(d); return y * 100 + m; };
+  const ymdKey = (d) => { const [y, m, day] = d.split("-").map(Number); return y * 10000 + (m || 1) * 100 + (day || 0); };
   // A full YYYY-MM-DD date counts as upcoming until that day; a bare YYYY-MM until that month.
   const isUpcoming = (d) => {
     const day = Number(d.split("-")[2]);
@@ -110,7 +111,7 @@
   const snippet = (text, n = 260) => text.length > n ? text.slice(0, text.lastIndexOf(" ", n)) + "…" : text;
   const ILL = window.ILLUSTRATIONS || {};
   const art = (p, eager = false) => p.cover
-    ? `<img class="paper-cover" src="${asset(p.cover)}?v=51" alt="" width="960" height="640" loading="${eager ? "eager" : "lazy"}" decoding="async">`
+    ? `<img class="paper-cover" src="${asset(p.cover)}?v=52" alt="" width="960" height="640" loading="${eager ? "eager" : "lazy"}" decoding="async">`
     : (ILL[p.id] || ILL._default || (() => ""))(p);
 
   // Forward declarations for cross-section actions
@@ -127,12 +128,12 @@
     $("#name").textContent = P.name;
     $("#role").textContent = tr(P.role);
     $("#tagline").textContent = tr(P.tagline);
-    $("#affiliations").append(...P.affiliations.map((a) =>
+    $("#affiliations").replaceChildren(...P.affiliations.map((a) =>
       h("li", {}, h("a", { href: a.url, target: "_blank", rel: "noopener" }, a.name, h("span", {}, tr(a.detail))))
     ));
     const social = (href, label, path, cls = "") =>
       h("a", { class: `social ${cls}`, href, target: href.startsWith("mailto:") ? null : "_blank", rel: "noopener" }, icon(path), label);
-    $("#socials").append(
+    $("#socials").replaceChildren(
       social(`mailto:${P.email}`, T("social.email"), ICONS.mail, "primary"),
       social(P.links.scholar, "Scholar", ICONS.scholar),
       social(P.links.github, "GitHub", ICONS.github),
@@ -145,7 +146,7 @@
   if ($("#news")) {
     // Only the three newest updates are shown; older ones stay in data.js.
     // The bubble repeats the paper's map bubble, coloured by the kind of update.
-    $("#news").append(...S.news.slice(0, 3).map((n) => {
+    $("#news").replaceChildren(...S.news.slice(0, 3).map((n) => {
       const p = n.paper && pubById[n.paper];
       const kind = n.kind || (p ? p.status : "");
       return h("li", { class: "news-item" },
@@ -159,7 +160,7 @@
     if (newsAll) newsAll.href = pageUrl("/papers/");
   }
   if ($("#about")) {
-    $("#about").append(...tr(S.about).map((t) => h("p", { html: t })));
+    $("#about").replaceChildren(...tr(S.about).map((t) => h("p", { html: t })));
   }
 
   // ---------- research map (Research page) ----------
@@ -596,8 +597,14 @@
     async function copyText(text, btn, done) {
       try { await navigator.clipboard.writeText(text); }
       catch (e) {
-        const r = document.createRange(); r.selectNodeContents($("#cite-bib"));
-        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy");
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+        document.body.append(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
       }
       const old = btn.textContent; btn.textContent = done;
       setTimeout(() => { btn.textContent = old; }, 1600);
@@ -852,7 +859,7 @@
     ));
     function renderActs() {
       const f = actFilters.find((x) => x.key === actFilter);
-      const items = S.activities.filter(f.test).sort((a, b) => ymKey(b.date) - ymKey(a.date));
+      const items = S.activities.filter(f.test).sort((a, b) => ymdKey(b.date) - ymdKey(a.date));
       const years = [...new Set(items.map((a) => parseYM(a.date).y))];
       $("#acts").replaceChildren(...years.map((y) =>
         h("div", { class: "act-year" },
@@ -907,7 +914,7 @@
     mail.href = `mailto:${P.email}`;
     mail.textContent = P.email;
   }
-  if ($("#address")) $("#address").append(...tr(P.address).flatMap((l, i) => (i ? [h("br"), l] : [l])));
+  if ($("#address")) $("#address").replaceChildren(...tr(P.address).flatMap((l, i) => (i ? [h("br"), l] : [l])));
   if ($("#year")) $("#year").textContent = String(now.getFullYear());
   if ($("#eu-stars")) {
     const star = (cx, cy, r) => {

@@ -492,7 +492,7 @@ window.SITE = {
       status: "preprint",
       firstAuthor: true,
       topics: ["qcomp"],
-      links: { arxiv: "https://arxiv.org/abs/2611.24852" },
+      links: { arxiv: "https://arxiv.org/abs/2611.24852", code: "https://github.com/llorebaga/Bounds_magic/tree/main/cultivation" },
       plain: {
         hook: { en: "When a magic state is checked with the very gates it is meant to provide, which mistakes slip through?", ca: "Quan un estat màgic es comprova amb les mateixes portes que ha de proporcionar, quins errors s'escapen?" },
         text: {
@@ -520,7 +520,7 @@ window.SITE = {
       status: "published",
       firstAuthor: true,
       topics: ["qc", "qcomp"],
-      links: { journal: "https://doi.org/10.1103/nrx9-9p92", code: "https://github.com/llorebaga/LR_2qubit" },
+      links: { journal: "https://doi.org/10.1103/nrx9-9p92", code: "https://github.com/llorebaga/LR2qubit" },
       cite: { journal: "APS Open Science", volume: "1", number: "000206", doi: "10.1103/nrx9-9p92" },
       plain: {
         hook: { en: "How far is an entangling gate from the gates that cannot entangle at all?", ca: "A quina distància és una porta entrellaçadora de les portes que no poden entrellaçar gens?" },
@@ -549,7 +549,7 @@ window.SITE = {
       status: "preprint",
       firstAuthor: true,
       topics: ["qcomp"],
-      links: { arxiv: "https://arxiv.org/abs/2610.31115" },
+      links: { arxiv: "https://arxiv.org/abs/2610.31115", code: "https://github.com/llorebaga/Bounds_magic/tree/main/distillation" },
       plain: {
         hook: { en: "What is the fewest noisy ingredients a magic-state factory can get away with?", ca: "Quin és el mínim d'ingredients sorollosos amb què pot funcionar una fàbrica d'estats màgics?" },
         text: {
@@ -1007,7 +1007,7 @@ window.SITE = {
       group: { en: "POP group", ca: "Grup POP" }, groupUrl: "https://www.laas.fr/en/teams/pop/" },
     { start: "2024-10", end: null, kind: "research",
       title: { en: "PhD in quantum control · MSCA Fellow (TENORS)", ca: "Doctorat en control quàntic · Investigador MSCA (TENORS)" },
-      org: { en: "Czech Technical University in Prague", ca: "Universitat Tècnica Txeca de Praga" }, orgUrl: "https://fit.cvut.cz/en", where: "prague",
+      org: { en: "Czech Technical University in Prague", ca: "Universitat Tècnica Txeca de Praga" }, orgUrl: "https://fel.cvut.cz/en", where: "prague",
       group: { en: "Optimization group, AIC", ca: "Grup d'Optimització, AIC" }, groupUrl: "https://www.aic.fel.cvut.cz/research-areas/optimization" },
     { start: "2024-06", end: "2024-09", kind: "research",
       title: { en: "Research internship in quantum foundations", ca: "Pràctiques de recerca en fonaments de la física quàntica" },

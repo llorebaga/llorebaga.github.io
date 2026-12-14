@@ -32,6 +32,7 @@
   let dark = false;
   let PAL = {};
   let nodes = [];
+  let accBuf = new Float32Array(0);
   function hexToRgb(str) {
     const m = str.trim().match(/^#([0-9a-f]{6})$/i);
     if (!m) return [79, 134, 198];
@@ -121,6 +122,8 @@
       }
     }
 
+    accBuf = new Float32Array(nodes.length);
+
     if (reduceMotion) {
       // Serene static architectural composition for reduced motion.
       nodes.forEach((n) => {
@@ -181,7 +184,7 @@
 
     for (let s = 0; s < sub; s++) {
       const len = nodes.length;
-      const nextA = new Float32Array(len);
+      const nextA = accBuf.length === len ? accBuf : (accBuf = new Float32Array(len));
 
       for (let i = 0; i < len; i++) {
         const n = nodes[i];
@@ -345,7 +348,7 @@
     idleTime = 0;
   }, { passive: true });
 
-  window.addEventListener("pointerleave", () => { ptr.active = false; }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => { ptr.active = false; }, { passive: true });
   window.addEventListener("blur", () => { ptr.active = false; });
 
   window.addEventListener("pointerdown", (e) => {

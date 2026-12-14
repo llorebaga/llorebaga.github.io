@@ -15,6 +15,11 @@
   const STR = {
     en: {
       "meta.description": "Llorenç Balada Gaggioli: Marie Skłodowska-Curie PhD Fellow at CTU Prague and LAAS-CNRS, working on quantum optimal control, polynomial optimization and tensor networks.",
+      "meta.description.research": "PhD research map, interactive simulations and projects on quantum optimal control, polynomial optimization and fault-tolerant quantum computing.",
+      "meta.description.papers": "Papers and preprints by Llorenç Balada Gaggioli with plain-language explanations, illustrations, filters, search and BibTeX.",
+      "meta.description.people": "Co-author collaboration network of Llorenç Balada Gaggioli across quantum control, polynomial optimization and quantum computing.",
+      "meta.description.activities": "Talks, conferences, workshops, summer schools and research visits of Llorenç Balada Gaggioli, with an interactive travel map.",
+      "meta.description.cv": "Curriculum vitae of Llorenç Balada Gaggioli: PhD research at CTU Prague and LAAS-CNRS, internships, education and full PDF.",
       "skip": "Skip to content",
       "nav.main": "Main",
       "nav.home": "Home",
@@ -244,6 +249,11 @@
 
     ca: {
       "meta.description": "Llorenç Balada Gaggioli: investigador predoctoral Marie Skłodowska-Curie a la CTU de Praga i al LAAS-CNRS, treballa en control òptim quàntic, optimització polinòmica i xarxes de tensors.",
+      "meta.description.research": "Mapa de la recerca doctoral, simulacions interactives i projectes sobre control òptim quàntic, optimització polinòmica i computació quàntica tolerant a errors.",
+      "meta.description.papers": "Articles i preprints de Llorenç Balada Gaggioli amb explicacions en paraules planeres, il·lustracions, filtres, cerca i BibTeX.",
+      "meta.description.people": "Xarxa de col·laboració amb coautors de Llorenç Balada Gaggioli en control quàntic, optimització polinòmica i computació quàntica.",
+      "meta.description.activities": "Xerrades, congressos, workshops, escoles d'estiu i estades de recerca de Llorenç Balada Gaggioli, amb un mapa interactiu.",
+      "meta.description.cv": "Currículum vitae de Llorenç Balada Gaggioli: recerca doctoral a la CTU de Praga i al LAAS-CNRS, estades, formació i PDF complet.",
       "skip": "Vés al contingut",
       "nav.main": "Principal",
       "nav.home": "Inici",
@@ -508,7 +518,11 @@
       });
     });
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", t("meta.description"));
+    if (meta) {
+      const page = document.body && document.body.dataset.page;
+      const key = page && page !== "home" && STR.en[`meta.description.${page}`] ? `meta.description.${page}` : "meta.description";
+      meta.setAttribute("content", t(key));
+    }
     if (document.body && document.body.dataset.titleKey) {
       document.title = t(document.body.dataset.titleKey);
     }
