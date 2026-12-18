@@ -56,8 +56,8 @@
   const currentPage = (document.body && document.body.dataset.page) || "home";
   if (currentPage === "home" && location.hash) {
     const raw = location.hash;
-    if (raw === "#research") { location.replace(pageUrl("/research/")); return; }
-    if (raw === "#qmap" || raw === "#explained" || raw === "#projects" || raw.startsWith("#map-")) { location.replace(pageUrl("/research/", raw)); return; }
+    if (raw === "#research" || raw === "#qmap") { location.replace(pageUrl("/research/")); return; }
+    if (raw === "#explained" || raw === "#projects" || raw.startsWith("#map-")) { location.replace(pageUrl("/research/", raw)); return; }
     if (raw === "#papers" || raw === "#publications") { location.replace(pageUrl("/papers/")); return; }
     if (raw.startsWith("#pub-")) { location.replace(pageUrl("/papers/", raw)); return; }
     if (raw === "#people") { location.replace(pageUrl("/people/")); return; }
@@ -401,7 +401,6 @@
         h("div", { class: "links" },
           p.plain ? h("button", { class: "link-btn accent", type: "button", onclick: () => openStory(p.id) }, icon(ICONS.book), T("story.short")) : null,
           ...linkButtons(p),
-          rm ? h("button", { class: "link-btn", type: "button", onclick: () => { if (window.QuestionMap) window.QuestionMap.selectPaper(p.id, true); } }, T("map.seeQmap")) : null,
           h("a", { class: "link-btn", href: pageUrl("/papers/", `#pub-${p.id}`), onclick: (e) => { if (document.getElementById(`pub-${p.id}`)) { e.preventDefault(); focusPub(p.id); } } }, icon(ICONS.arrow), T("map.inList")))
       );
     }
@@ -655,7 +654,6 @@
           onMap(p) ? h("button", { class: "link-btn", type: "button", onclick: go(() => {
             if ($("#map")) {
               selectVenn({ paper: p.id });
-              if (window.QuestionMap) window.QuestionMap.selectPaper(p.id, false);
               $("#research").scrollIntoView({ behavior: "smooth" });
             } else {
               location.href = pageUrl("/research/", `#map-${p.id}`);
@@ -888,7 +886,6 @@
       else if (deep[1] === "pub" && pubList) focusPub(deep[2], true);
       else if (deep[1] === "map" && map) {
         selectVenn({ paper: deep[2] });
-        if (window.QuestionMap) window.QuestionMap.selectPaper(deep[2], false);
       }
     }, 220);
   }
@@ -1010,7 +1007,7 @@
   };
 
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const els = document.querySelectorAll(".section-head, .map-wrap, .qmap-wrap, .people-wrap, .intro-grid > *, .project, .stories > li, .act-year, .tl");
+    const els = document.querySelectorAll(".section-head, .map-wrap, .people-wrap, .intro-grid > *, .project, .stories > li, .act-year, .tl");
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
     }, { rootMargin: "0px 0px -6% 0px" });

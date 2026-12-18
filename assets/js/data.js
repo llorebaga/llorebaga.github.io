@@ -127,84 +127,8 @@ window.SITE = {
     }
   },
 
-  // Structured view of the PhD research map: the central question, the six research questions
-  // (each tied to one or two topics above), the specific question & takeaway of each paper,
-  // and the conceptual / methodological links between papers.
+  // Paper Q&A summaries and conceptual / methodological links shown on the PhD research map.
   researchMap: {
-    central: {
-      question: {
-        en: "How good can a quantum device possibly be?",
-        ca: "Com de bo pot arribar a ser un dispositiu quàntic?"
-      },
-      subtitle: {
-        en: "Certified limits nothing can beat, and protocols that provably reach them.",
-        ca: "Límits certificats que res no pot superar i protocols que hi arriben de manera demostrable."
-      }
-    },
-    topicOrder: ["po", "qc", "qcomp"],
-    topicSub: {
-      po: { en: "Scaling global proofs", ca: "Escalar les proves globals" },
-      qc: { en: "Pulses, speed limits & noise", ca: "Polsos, límits de velocitat i soroll" },
-      qcomp: { en: "Gates & magic-state factories", ca: "Portes i fàbriques d'estats màgics" }
-    },
-    // Ordered top-to-bottom so bridge questions sit between their two topics
-    // and connected papers stay close together along the right-hand link rail.
-    questions: [
-      {
-        id: "q-scale-po",
-        topics: ["po"],
-        question: {
-          en: "How can global optimization proofs scale to thousands of variables?",
-          ca: "Com poden escalar les proves d'optimització global a milers de variables?"
-        },
-        papers: ["RSPOP", "ComPOP", "LRPOP"]
-      },
-      {
-        id: "q-optimal-pulses",
-        topics: ["po", "qc"],
-        question: {
-          en: "What is the best control pulse, and the shortest time possible?",
-          ca: "Quin és el millor pols de control, i el temps més curt possible?"
-        },
-        papers: ["QCPOP", "UGS", "RCQC"]
-      },
-      {
-        id: "q-manybody",
-        topics: ["qc"],
-        question: {
-          en: "How do we control quantum systems too big to write down?",
-          ca: "Com controlem sistemes quàntics massa grans per escriure'ls?"
-        },
-        papers: ["TEMPO"]
-      },
-      {
-        id: "q-noise",
-        topics: ["qc"],
-        question: {
-          en: "How do we steer around noise and cancel errors fast?",
-          ca: "Com esquivem el soroll i cancel·lem els errors ràpidament?"
-        },
-        papers: ["RCS", "RSE"]
-      },
-      {
-        id: "q-gates",
-        topics: ["qc", "qcomp"],
-        question: {
-          en: "How hard is an entangling gate compared to local gates?",
-          ca: "Com de difícil és una porta entrellaçadora respecte de les locals?"
-        },
-        papers: ["LR2Q"]
-      },
-      {
-        id: "q-magic",
-        topics: ["qcomp"],
-        question: {
-          en: "How few noisy resources does a magic-state factory need?",
-          ca: "Quants pocs recursos sorollosos necessita una fàbrica d'estats màgics?"
-        },
-        papers: ["MSD", "MSC"]
-      }
-    ],
     paperSummary: {
       RSPOP: {
         question: {
