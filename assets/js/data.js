@@ -760,7 +760,7 @@ window.SITE = {
       sub: { en: "Faculty of Electrical Engineering", ca: "Facultat d'Enginyeria Elèctrica" },
       color: "var(--blue)",
       ink: "var(--accent-ink)",
-      members: ["Jakub Mareček", "Rufus Lawrence", "Aleš Wodecki", "Johannes Aspman"]
+      members: ["Jakub Mareček", "Rufus Lawrence", "Aleš Wodecki", "Johannes Aspman", "Georgios Korpas"]
     },
     {
       id: "laas",
@@ -771,9 +771,9 @@ window.SITE = {
       members: ["Didier Henrion", "Milan Korda", "Younes Naceur"]
     },
     {
-      id: "canada",
-      name: { en: "Canada", ca: "Canadà" },
-      sub: { en: "Western University", ca: "Western University" },
+      id: "uwo",
+      name: { en: "UWO", ca: "UWO" },
+      sub: { en: "Western University · Canada", ca: "Western University · Canadà" },
       color: "var(--coral)",
       ink: "var(--coral-ink)",
       members: ["Georgii N. Sizov", "Vincent Lazeran", "Viktor N. Staroverov"]
@@ -784,7 +784,7 @@ window.SITE = {
       sub: { en: "International collaborators", ca: "Col·laboradors internacionals" },
       color: "var(--yellow)",
       ink: "var(--yellow-ink)",
-      members: ["Denys I. Bondar", "Jiri Vala", "Georgios Korpas", "Kurt Jacobs", "Roman Ovsiannikov"]
+      members: ["Denys I. Bondar", "Jiri Vala", "Kurt Jacobs", "Roman Ovsiannikov"]
     }
   ],
 
