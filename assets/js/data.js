@@ -751,6 +751,43 @@ window.SITE = {
     }
   ],
 
+  // Co-author groups shown on the Co-authors (/people/) page.
+  // Anyone not listed in a group automatically falls into "other".
+  coauthorGroups: [
+    {
+      id: "ctu",
+      name: { en: "CTU Prague", ca: "CTU Praga" },
+      sub: { en: "Faculty of Electrical Engineering", ca: "Facultat d'Enginyeria Elèctrica" },
+      color: "var(--blue)",
+      ink: "var(--accent-ink)",
+      members: ["Jakub Mareček", "Rufus Lawrence", "Aleš Wodecki", "Johannes Aspman"]
+    },
+    {
+      id: "laas",
+      name: { en: "LAAS-CNRS", ca: "LAAS-CNRS" },
+      sub: { en: "Toulouse · POP group", ca: "Tolosa · grup POP" },
+      color: "var(--green)",
+      ink: "var(--green-ink)",
+      members: ["Didier Henrion", "Milan Korda", "Younes Naceur"]
+    },
+    {
+      id: "canada",
+      name: { en: "Canada", ca: "Canadà" },
+      sub: { en: "Western University", ca: "Western University" },
+      color: "var(--coral)",
+      ink: "var(--coral-ink)",
+      members: ["Georgii N. Sizov", "Vincent Lazeran", "Viktor N. Staroverov"]
+    },
+    {
+      id: "other",
+      name: { en: "Others", ca: "Altres" },
+      sub: { en: "International collaborators", ca: "Col·laboradors internacionals" },
+      color: "var(--yellow)",
+      ink: "var(--yellow-ink)",
+      members: ["Denys I. Bondar", "Jiri Vala", "Georgios Korpas", "Kurt Jacobs", "Roman Ovsiannikov"]
+    }
+  ],
+
   // Projects featured after "Research, explained". stat: optional live number read from the project's page.
   projects: [
     {

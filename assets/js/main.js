@@ -686,7 +686,7 @@
   // ---------- co-authors (People page) ----------
   const graph = $("#people-graph");
   if (graph) {
-    // Built from the author lists. People are placed clockwise in the order I first wrote with them.
+    // Built from the author lists and grouped by S.coauthorGroups.
     const PC = [400, 300], PR = 226, ME_R = 46;
     const people = new Map();
     [...S.publications].reverse().forEach((p) => p.authors.forEach((a) => {
@@ -694,15 +694,47 @@
       if (!people.has(a)) people.set(a, { name: a, papers: [] });
       people.get(a).papers.unshift(p.id); // newest first
     }));
-    const crew = [...people.values()];
-    crew.forEach((q, i) => {
-      q.angle = -Math.PI / 2 + (i * 2 * Math.PI) / crew.length;
-      q.x = PC[0] + PR * Math.cos(q.angle);
-      q.y = PC[1] + PR * Math.sin(q.angle);
-      q.r = Math.min(32, 13 + 5 * (q.papers.length - 1));
-      const w = q.name.split(" ");
-      q.initials = (w[0][0] + w[w.length - 1][0]).toUpperCase();
+
+    const groups = (S.coauthorGroups && S.coauthorGroups.length
+      ? S.coauthorGroups
+      : [{ id: "other", name: T("people.kicker"), sub: null, color: "var(--blue)", ink: "var(--accent-ink)", members: [] }]
+    ).map((g) => ({ ...g, people: [] }));
+    const groupById = Object.fromEntries(groups.map((g) => [g.id, g]));
+    const fallbackGroup = groupById.other || groups[groups.length - 1];
+    const memberGroup = new Map();
+    groups.forEach((g) => (g.members || []).forEach((m) => memberGroup.set(m, g)));
+
+    for (const q of people.values()) {
+      const g = memberGroup.get(q.name) || fallbackGroup;
+      q.group = g;
+      g.people.push(q);
+    }
+    const activeGroups = groups.filter((g) => g.people.length > 0);
+    // Keep most-frequent collaborators first inside each group.
+    activeGroups.forEach((g) => g.people.sort((a, b) => b.papers.length - a.papers.length || a.name.localeCompare(b.name)));
+
+    // Place groups around the circle with a small gap between adjacent groups.
+    const GAP_SLOTS = activeGroups.length > 1 ? 0.55 : 0;
+    const totalPeople = [...people.values()].length;
+    const totalSlots = totalPeople + activeGroups.length * GAP_SLOTS;
+    const step = (2 * Math.PI) / totalSlots;
+    const crew = [];
+    let cursor = -Math.PI / 2;
+    activeGroups.forEach((g) => {
+      g.startAngle = cursor;
+      g.people.forEach((q, idx) => {
+        q.angle = cursor + idx * step;
+        q.x = PC[0] + PR * Math.cos(q.angle);
+        q.y = PC[1] + PR * Math.sin(q.angle);
+        q.r = Math.min(32, 13 + 5 * (q.papers.length - 1));
+        const w = q.name.split(" ");
+        q.initials = (w[0][0] + w[w.length - 1][0]).toUpperCase();
+        crew.push(q);
+      });
+      g.endAngle = cursor + (g.people.length - 1) * step;
+      cursor += (g.people.length + GAP_SLOTS) * step;
     });
+
     const pairs = new Map(); // "a|b" -> shared paper ids
     S.publications.forEach((p) => {
       const others = p.authors.filter((a) => !byMe(a));
@@ -713,9 +745,30 @@
       }));
     });
 
-    const pplNodes = []; // {node, names:Set}
-    const regP = (node, names) => { pplNodes.push({ node, names: new Set(names) }); return node; };
-    const gChords = s("g"), gSpokes = s("g"), gPeople = s("g"), gLabels = s("g");
+    const pplNodes = []; // {node, names:Set, groups:Set}
+    const regP = (node, names, gIds) => {
+      pplNodes.push({ node, names: new Set(names), groups: new Set(gIds || names.map((n) => people.get(n) && people.get(n).group.id).filter(Boolean)) });
+      return node;
+    };
+    const gArcs = s("g"), gChords = s("g"), gSpokes = s("g"), gPeople = s("g"), gLabels = s("g");
+
+    // Subtle colored arc band tying each group's nodes together along the ring.
+    const arcPath = (r, a0, a1) => {
+      const sx = PC[0] + r * Math.cos(a0), sy = PC[1] + r * Math.sin(a0);
+      const ex = PC[0] + r * Math.cos(a1), ey = PC[1] + r * Math.sin(a1);
+      const large = a1 - a0 > Math.PI ? 1 : 0;
+      return `M${sx.toFixed(1)} ${sy.toFixed(1)} A${r} ${r} 0 ${large} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    };
+    activeGroups.forEach((g) => {
+      const pad = 0.085;
+      const arc = s("path", {
+        class: "pp-group-arc",
+        d: arcPath(PR, g.startAngle - pad, g.endAngle + pad),
+        style: `--g-color:${g.color}`
+      });
+      gArcs.append(regP(arc, g.people.map((q) => q.name), [g.id]));
+    });
+
     for (const [key, ids] of pairs) {
       const [a, b] = key.split("|").map((n) => people.get(n));
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -724,47 +777,65 @@
     }
     crew.forEach((q) => {
       const ux = Math.cos(q.angle), uy = Math.sin(q.angle), n = q.papers.length;
+      const gStyle = `--g-color:${q.group.color};--g-ink:${q.group.ink}`;
       gSpokes.append(regP(s("line", {
-        class: "pp-spoke", x1: PC[0] + ux * ME_R, y1: PC[1] + uy * ME_R, x2: q.x - ux * q.r, y2: q.y - uy * q.r, "stroke-width": 1.4 + 1.8 * (n - 1)
-      }), [q.name]));
-      const g = regP(s("g", { class: "pp-node", tabindex: 0, role: "button", "data-name": q.name, "aria-label": `${q.name}: ${n === 1 ? T("people.one") : T("people.count", { n })}` },
+        class: "pp-spoke", style: gStyle,
+        x1: PC[0] + ux * ME_R, y1: PC[1] + uy * ME_R, x2: q.x - ux * q.r, y2: q.y - uy * q.r, "stroke-width": 1.4 + 1.8 * (n - 1)
+      }), [q.name], [q.group.id]));
+      const g = regP(s("g", {
+        class: "pp-node", style: gStyle, tabindex: 0, role: "button",
+        "data-name": q.name, "data-group": q.group.id,
+        "aria-label": `${q.name} (${tr(q.group.name)}): ${n === 1 ? T("people.one") : T("people.count", { n })}`
+      },
         s("circle", { cx: q.x, cy: q.y, r: q.r }),
-        s("text", { class: "pp-initials", x: q.x, y: q.y }, q.initials)), [q.name]);
-      g.addEventListener("mouseenter", () => previewP(q.name));
+        s("text", { class: "pp-initials", x: q.x, y: q.y }, q.initials)), [q.name], [q.group.id]);
+      g.addEventListener("mouseenter", () => previewP({ person: q.name }));
       g.addEventListener("mouseleave", restoreP);
-      g.addEventListener("click", (e) => { e.stopPropagation(); selectP(q.name); });
-      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectP(q.name); } });
+      g.addEventListener("click", (e) => { e.stopPropagation(); selectP({ person: q.name }); });
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectP({ person: q.name }); } });
       gPeople.append(g);
       const lr = PR + q.r + 10, lx = PC[0] + lr * ux, ly = PC[1] + lr * uy;
       const anchor = ux > 0.08 ? "start" : ux < -0.08 ? "end" : "middle";
       const dy = Math.abs(ux) <= 0.08 ? (uy < 0 ? -4 : 14) : Math.abs(ux) < 0.5 ? (uy < 0 ? -2 : 10) : 5;
-      gLabels.append(regP(s("text", { class: "pp-label", x: lx, y: ly + dy, "text-anchor": anchor }, q.name), [q.name]));
+      gLabels.append(regP(s("text", { class: "pp-label", x: lx, y: ly + dy, "text-anchor": anchor }, q.name), [q.name], [q.group.id]));
     });
     const meClip = s("clipPath", { id: "pp-me-clip" }, s("circle", { cx: PC[0], cy: PC[1], r: ME_R - 3 }));
     const meNode = s("g", { class: "pp-me" },
       s("circle", { cx: PC[0], cy: PC[1], r: ME_R }),
       s("image", { href: asset(P.photo), x: PC[0] - ME_R, y: PC[1] - ME_R, width: ME_R * 2, height: ME_R * 2, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#pp-me-clip)" }));
-    graph.append(s("defs", {}, meClip), gChords, gSpokes, gPeople, gLabels, meNode);
+    graph.append(s("defs", {}, meClip), gChords, gSpokes, gArcs, gPeople, gLabels, meNode);
     // Phones hide the names (the list beside the graph has them), so crop the empty margin around the ring.
     const narrow = window.matchMedia("(max-width: 560px)");
     const fitGraph = () => graph.setAttribute("viewBox", narrow.matches ? "136 36 528 528" : "0 0 800 600");
     narrow.addEventListener("change", fitGraph);
     fitGraph();
 
-    let pSelected = null;
-    function highlightP(name) {
-      graph.classList.toggle("dimmed", !!name);
-      pplNodes.forEach(({ node, names }) => {
+    let pSelected = null; // null | { person: name } | { group: id }
+    function highlightP(sel) {
+      graph.classList.toggle("dimmed", !!sel);
+      pplNodes.forEach(({ node, names, groups: gIds }) => {
         node.classList.remove("near");
-        node.classList.toggle("lit", !!name && names.has(name));
-        node.classList.toggle("active", !!name && node.dataset && node.dataset.name === name);
+        let lit = false, active = false;
+        if (sel && sel.person) {
+          lit = names.has(sel.person);
+          active = node.dataset && node.dataset.name === sel.person;
+        } else if (sel && sel.group) {
+          lit = gIds.has(sel.group);
+          active = node.classList.contains("pp-group-arc") && lit;
+        }
+        node.classList.toggle("lit", lit);
+        node.classList.toggle("active", active);
       });
       // Light the co-authors who share a paper with the selected person too.
-      if (name) for (const [key] of pairs) {
+      if (sel && sel.person) for (const [key] of pairs) {
         const [a, b] = key.split("|");
-        if (a !== name && b !== name) continue;
-        const other = a === name ? b : a;
-        pplNodes.forEach(({ node, names }) => { if (names.size === 1 && names.has(other) && !node.classList.contains("pp-spoke")) node.classList.add("lit", "near"); });
+        if (a !== sel.person && b !== sel.person) continue;
+        const other = a === sel.person ? b : a;
+        pplNodes.forEach(({ node, names }) => {
+          if (names.size === 1 && names.has(other) && !node.classList.contains("pp-spoke") && !node.classList.contains("pp-group-arc")) {
+            node.classList.add("lit", "near");
+          }
+        });
       }
     }
     const pPanel = $("#people-panel");
@@ -774,32 +845,65 @@
         h("span", { class: `mini-badge ${p.status}${p.firstAuthor ? " first" : ""}`, "aria-hidden": "true" }, p.id),
         h("span", {}, p.title)));
     };
-    function pPanelDefault() {
-      const sorted = [...crew].sort((a, b) => b.papers.length - a.papers.length || a.name.localeCompare(b.name));
+    function pPanelDefault(activeGroupId = null) {
       const joint = S.publications.filter((p) => p.authors.length > 1).length;
+      const shownGroups = activeGroupId ? activeGroups.filter((g) => g.id === activeGroupId) : activeGroups;
       pPanel.replaceChildren(
         h("p", { class: "people-summary" }, T("people.summary", { p: crew.length, n: joint })),
         h("p", { class: "panel-hint" }, icon(ICONS.cursor), T("people.hint")),
-        h("ul", { class: "people-chips" }, ...sorted.map((q) =>
-          h("li", {}, h("button", { class: "chip", type: "button", onclick: () => selectP(q.name), onmouseenter: () => highlightP(q.name), onmouseleave: () => highlightP(pSelected) },
-            q.name, h("span", { class: "n" }, String(q.papers.length)))))));
+        h("div", { class: "people-group-filter", role: "group", "aria-label": T("people.allGroups") },
+          h("button", {
+            class: "chip", type: "button", "aria-pressed": String(!activeGroupId),
+            onclick: () => selectP(null)
+          }, T("people.allGroups")),
+          ...activeGroups.map((g) => h("button", {
+            class: "chip people-group-chip", type: "button", style: `--g-color:${g.color};--g-ink:${g.ink}`,
+            "aria-pressed": String(activeGroupId === g.id),
+            onclick: () => selectP(pSelected && pSelected.group === g.id ? null : { group: g.id }),
+            onmouseenter: () => highlightP({ group: g.id }),
+            onmouseleave: () => highlightP(pSelected)
+          }, h("span", { class: "people-group-dot", "aria-hidden": "true" }), tr(g.name), h("span", { class: "n" }, String(g.people.length))))),
+        h("div", { class: "people-groups" }, ...shownGroups.map((g) =>
+          h("section", { class: "people-group", style: `--g-color:${g.color};--g-ink:${g.ink}` },
+            h("button", {
+              class: "people-group-head", type: "button",
+              onclick: () => selectP(pSelected && pSelected.group === g.id ? null : { group: g.id }),
+              onmouseenter: () => highlightP({ group: g.id }),
+              onmouseleave: () => highlightP(pSelected)
+            },
+              h("span", { class: "people-group-dot", "aria-hidden": "true" }),
+              h("span", { class: "people-group-name" }, tr(g.name)),
+              g.sub ? h("span", { class: "people-group-sub" }, tr(g.sub)) : null),
+            h("ul", { class: "people-chips" }, ...g.people.map((q) =>
+              h("li", {}, h("button", {
+                class: "chip", type: "button",
+                onclick: () => selectP({ person: q.name }),
+                onmouseenter: () => highlightP({ person: q.name }),
+                onmouseleave: () => highlightP(pSelected)
+              }, q.name, h("span", { class: "n" }, String(q.papers.length)))))))))
+      );
     }
     function pPanelPerson(name) {
-      const q = people.get(name), n = q.papers.length;
+      const q = people.get(name), n = q.papers.length, g = q.group;
       pPanel.replaceChildren(
         h("button", { class: "panel-back", type: "button", onclick: () => selectP(null) }, T("people.back")),
         h("div", { class: "panel-paper" },
-          h("p", { class: "kicker" }, T("people.kicker")),
+          h("p", { class: "people-group-tag", style: `--g-color:${g.color};--g-ink:${g.ink}` },
+            h("span", { class: "people-group-dot", "aria-hidden": "true" }),
+            tr(g.name), g.sub ? ` · ${tr(g.sub)}` : ""),
           h("h3", {}, name),
           h("p", { class: "venue", style: "margin-top:6px" }, n === 1 ? T("people.one") : T("people.count", { n }))),
         h("ul", { class: "people-papers" }, ...q.papers.map(paperRow)),
         h("div", { class: "links" },
           h("a", { class: "link-btn", href: pageUrl("/papers/", "", { q: name }), onclick: (e) => { if ($("#publications")) { e.preventDefault(); setPubFilter("all"); setPubQuery(name); $("#publications").scrollIntoView(); } } }, icon(ICONS.arrow), T("people.inList"))));
     }
-    function renderP(name) { name ? pPanelPerson(name) : pPanelDefault(); }
-    function previewP(name) { highlightP(name); renderP(name); }
+    function renderP(sel) {
+      if (sel && sel.person) pPanelPerson(sel.person);
+      else pPanelDefault(sel && sel.group ? sel.group : null);
+    }
+    function previewP(sel) { highlightP(sel); if (sel && sel.person) pPanelPerson(sel.person); }
     function restoreP() { highlightP(pSelected); renderP(pSelected); }
-    function selectP(name) { pSelected = name; restoreP(); }
+    function selectP(sel) { pSelected = sel; restoreP(); }
     graph.addEventListener("click", (e) => { if (!e.target.closest(".pp-node")) selectP(null); });
     pPanelDefault();
   }

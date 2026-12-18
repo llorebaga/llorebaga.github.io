@@ -970,26 +970,46 @@ address { font-style: normal; color: var(--ink-soft); margin-top: 12px; font-siz
 /* ------------------------------------------------------------------
    Co-author graph
 ------------------------------------------------------------------ */
-.people-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; overflow: hidden; }
+.people-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 360px; overflow: hidden; }
 .people-stage { padding: 8px 8px 4px; display: flex; align-items: center; }
 #people-graph { width: 100%; height: auto; display: block; overflow: visible; }
-.pp-spoke { stroke: var(--edge); stroke-linecap: round; opacity: .55; transition: opacity .2s; }
-.pp-chord { fill: none; stroke: var(--blue); opacity: .38; stroke-linecap: round; transition: opacity .2s; }
+.pp-group-arc { fill: none; stroke: var(--g-color, var(--blue)); stroke-width: 10; stroke-linecap: round; opacity: .2; transition: opacity .2s, stroke-width .2s; }
+.pp-spoke { stroke: var(--g-color, var(--edge)); stroke-linecap: round; opacity: .45; transition: opacity .2s; }
+.pp-chord { fill: none; stroke: var(--blue); opacity: .3; stroke-linecap: round; transition: opacity .2s; }
 .pp-node { cursor: pointer; outline: none; transition: opacity .2s; }
-.pp-node circle { fill: var(--surface); stroke: var(--blue-dark); stroke-width: 2.5; transition: fill .2s, stroke-width .2s; }
-.pp-initials { font: 700 12px var(--sans); fill: var(--accent-ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.pp-node:hover circle, .pp-node:focus-visible circle, .pp-node.active circle { fill: var(--blue); stroke-width: 3.5; }
+.pp-node circle { fill: var(--surface); stroke: var(--g-color, var(--blue-dark)); stroke-width: 2.6; transition: fill .2s, stroke-width .2s; }
+.pp-initials { font: 700 12px var(--sans); fill: var(--g-ink, var(--accent-ink)); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pp-node:hover circle, .pp-node:focus-visible circle, .pp-node.active circle { fill: var(--g-color, var(--blue)); stroke-width: 3.5; }
 .pp-node:hover .pp-initials, .pp-node:focus-visible .pp-initials, .pp-node.active .pp-initials { fill: #fffdf8; }
 .pp-label { font: 500 14px var(--sans); fill: var(--ink-soft); pointer-events: none; transition: opacity .2s, fill .2s; }
 .pp-me circle { fill: var(--surface); stroke: var(--blue-dark); stroke-width: 4; }
 #people-graph.dimmed .pp-node:not(.lit), #people-graph.dimmed .pp-label:not(.lit) { opacity: .2; }
 #people-graph.dimmed .pp-spoke:not(.lit), #people-graph.dimmed .pp-chord:not(.lit) { opacity: .08; }
+#people-graph.dimmed .pp-group-arc:not(.lit) { opacity: .06; }
+#people-graph.dimmed .pp-group-arc.lit { opacity: .38; }
+#people-graph.dimmed .pp-group-arc.active { opacity: .48; stroke-width: 12; }
 #people-graph.dimmed .pp-spoke.lit, #people-graph.dimmed .pp-chord.lit { opacity: .9; }
 #people-graph.dimmed .pp-label.lit { fill: var(--ink); }
-#people-graph.dimmed .pp-label.near, #people-graph.dimmed .pp-node.near { opacity: .7; }
+#people-graph.dimmed .pp-label.near, #people-graph.dimmed .pp-node.near { opacity: .72; }
 .people-summary { margin: 0 0 6px; font: 400 20px var(--serif); color: var(--ink); }
+.people-group-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; }
+.people-group-filter .chip { height: 28px; font-size: 12px; padding: 0 10px; gap: 6px; }
+.people-group-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-color, var(--blue)); flex: none; display: inline-block; }
+.people-groups { display: grid; gap: 12px; }
+.people-group { padding-top: 10px; border-top: 1px solid var(--line); }
+.people-group-head {
+  all: unset; cursor: pointer; box-sizing: border-box; width: 100%;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 8px;
+}
+.people-group-name { font: 700 12.5px var(--sans); color: var(--g-ink, var(--ink)); letter-spacing: .01em; }
+.people-group-sub { font: 400 11.5px var(--sans); color: var(--ink-faint); }
+.people-group-head:hover .people-group-name, .people-group-head:focus-visible .people-group-name { text-decoration: underline; text-underline-offset: 3px; }
+.people-group-tag {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0 0 8px;
+  font: 600 12px var(--sans); color: var(--g-ink, var(--ink-soft));
+}
 .people-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.people-chips .chip { height: 32px; font-size: 13px; padding: 0 12px; }
+.people-chips .chip { height: 30px; font-size: 12.5px; padding: 0 11px; }
 .people-papers { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 4px; }
 .people-papers button {
   all: unset; cursor: pointer; box-sizing: border-box; width: 100%;
